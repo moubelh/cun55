@@ -715,7 +715,6 @@ function render() {
     scoreCard('Recherche',result.totals.res,hab ? null : result.researchThreshold) +
     '<div class="score"><div class="score-label">' + t('Justificatifs collectés') + '</div><div class="number">' + attachments +
     ' <small>' + t('fichier(s)') + '</small></div><div class="hint">' + missing + ' ' + t('élément(s) sans justificatif') + '</div></div>';
-  el('domain').value = state.settings.domain;
   el('service').checked = state.settings.service;
   const requirements = hab ? 'Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.' :
     '5 ans d’exercice effectif comme MCA au 31 décembre 2026';
@@ -911,8 +910,8 @@ document.querySelector('.tabs').onclick = event => {
   render();
 };
 el('query').oninput = el('proofFilter').onchange = render;
-el('domain').onchange = el('service').onchange = use(async () => {
-  try { await commit({...state,settings:{...state.settings,domain:value('domain'),service:checked('service')}}); }
+el('service').onchange = use(async () => {
+  try { await commit({...state,settings:{...state.settings,service:checked('service')}}); }
   catch (error) { render(); throw error; }
 });
 el('add').onclick = () => openEditor();
@@ -1076,7 +1075,7 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <div id="filter" class="filter"><input type="search" id="query" aria-label="Rechercher une activité" placeholder="Rechercher un titre ou un justificatif"><select id="proofFilter" aria-label="Filtrer les justificatifs"><option value="" data-t="Tous les justificatifs">Tous les justificatifs</option><option value="missing" data-t="Sans justificatif">Sans justificatif</option><option value="attached" data-t="Avec justificatif">Avec justificatif</option></select></div>
 <div id="records"></div></section>
 <aside>
-<section class="panel side"><h2 data-t="Recevabilité">Recevabilité</h2><label><span data-t="Domaine d’évaluation">Domaine d’évaluation</span><select id="domain"><option value="st" data-t="Sciences et technologies">Sciences et technologies</option><option value="shs" data-t="Sciences humaines et sociales">Sciences humaines et sociales</option></select></label><label class="check"><input type="checkbox" id="service"> <span><span id="serviceText"></span></span></label><div id="eligibility"></div></section>
+<section class="panel side"><h2 data-t="Recevabilité">Recevabilité</h2><label class="check"><input type="checkbox" id="service"> <span><span id="serviceText"></span></span></label><div id="eligibility"></div></section>
 <section class="panel side"><h2 data-t="Documents du dossier">Documents du dossier</h2><p data-t="Les fichiers sont enregistrés dans ton espace privé. La sauvegarde JSON contient aussi les pièces jointes.">Les fichiers sont enregistrés dans ton espace privé. La sauvegarde JSON contient aussi les pièces jointes.</p><button type="button" id="csv" data-t="Exporter la synthèse CSV">Exporter la synthèse CSV</button></section>
 </aside></div>
 <footer><span id="sessionDates"></span> · <a target="_blank" rel="noopener" href="https://progres.mesrs.dz/webgrh">PROGRES</a> · <span data-t="Vérification indicative, selon les justificatifs et la commission compétente.">Vérification indicative, selon les justificatifs et la commission compétente.</span></footer>
