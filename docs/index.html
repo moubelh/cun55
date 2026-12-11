@@ -15,6 +15,7 @@
 
 label:has(> :required) > span:first-child::after{content:' *' / '';color:#a1272b}
 #seniorityForm label.check{margin-bottom:.25rem}
+.personal{max-width:36rem}.personal label{margin-bottom:.8rem}
 #seniorityMessage:empty{display:none}
 #formError{white-space:pre-line}
 #aiDialog{width:min(780px,calc(100% - 22px))}#aiDialog textarea{font:12px/1.4 ui-monospace,Consolas,monospace}#aiDialog h3{margin:.9rem 0 .4rem}.ai-item{border-top:1px solid var(--line);padding:.5rem 0}.ai-item small{display:block;color:var(--muted);margin-inline-start:1.6rem}#aiAdvice li+li{margin-top:.3rem}
@@ -617,7 +618,9 @@ const translations = [
 ['Proposé par l’IA — à vérifier.','Proposed by AI — check it.','اقترحه الذكاء الاصطناعي — يرجى التحقق.'],
 ['Cochez au moins une suggestion.','Tick at least one suggestion.','حدّد اقتراحًا واحدًا على الأقل.'],
 ['Choisir un établissement','Choose an institution','اختر مؤسسة'],['Autre (saisir le nom)','Other (type the name)','أخرى (اكتب الاسم)'],
-['Nom de l’établissement','Institution name','اسم المؤسسة']
+['Nom de l’établissement','Institution name','اسم المؤسسة'],
+['Données personnelles','Personal details','البيانات الشخصية'],['Données personnelles enregistrées.','Personal details saved.','تم حفظ البيانات الشخصية.'],
+['Ces informations remplissent l’en-tête du rapport CUN 55.','These details fill the header of the CUN 55 report.','تُستعمل هذه المعلومات لملء رأس تقرير الدورة 55.']
 ];
 const dictionary = new Map(translations.map(([fr,en,ar])=>[fr,{en,ar}]));
 const locales = ['fr','en','ar'];
@@ -631,7 +634,7 @@ const html = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
 })[char]);
 const option = (value,label) => '<option value="' + html(value) + '">' + html(t(label)) + '</option>';
-const viewNames = {all:'Activités et justificatifs',ped:'Activités pédagogiques',res:'Activités de recherche',adm:'Pièces administratives',grid:'Barème'};
+const viewNames = {all:'Activités et justificatifs',ped:'Activités pédagogiques',res:'Activités de recherche',adm:'Pièces administratives',grid:'Barème',me:'Données personnelles'};
 const publicationRules = {
   st:'1 article A+ ou 1 article A et 2 articles B, auteur principal ou en deuxième position.',
   shs:'1 A ou 1 B + 1 C avec auteur principal ou deuxième. Autre possibilité : 2 C comme auteur principal, revues et numéros distincts.',
@@ -811,6 +814,7 @@ function grid() {
     '</th><th>' + t('Calcul') + '</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 function renderRecords(result) {
+  if (view === 'me') return;
   if (view === 'grid') {
     el('records').innerHTML = grid();
     return;
@@ -864,7 +868,7 @@ function render() {
     el('southernSeniority').checked = state.settings.southernSeniority === true;
     for (const name of reportIdentity) el(name).value = state.settings[name] ?? '';
     syncInstitution();
-    el('seniorityMessage').textContent = '';
+    el('seniorityMessage').textContent = el('personalMessage').textContent = '';
   }
   const seniority = cunSeniority(state.settings);
   const latestDate = new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:'UTC'}).format(new Date(seniority.latest));
@@ -879,8 +883,10 @@ function render() {
     (hab ? '' : statusLine(t('Encadrement'),result.supervised,t('Minimum : 1 doctorat, 2 magisters ou 4 masters.')) +
       statusLine(t('Seuils du barème'),result.totals.ped >= 80 && result.totals.res >= result.researchThreshold,'80 / ' + result.researchThreshold + ' ' + t('pts')));
   el('viewTitle').textContent = t(viewNames[view]);
-  el('filter').hidden = el('add').hidden = view === 'grid';
-  el('viewCaption').hidden = view === 'grid';
+  el('filter').hidden = el('add').hidden = view === 'grid' || view === 'me';
+  el('viewCaption').hidden = view === 'grid' || view === 'me';
+  el('records').hidden = view === 'me';
+  el('personalForm').hidden = view !== 'me';
   el('add').textContent = t(view === 'adm' ? 'Ajouter une pièce' : 'Ajouter une activité');
   for (const tab of document.querySelectorAll('[data-view]')) {
     tab.classList.toggle('active',tab.dataset.view === view);
@@ -1539,12 +1545,25 @@ el('seniorityForm').onsubmit = async event => {
   el('saveSeniority').disabled = true;
   try {
     await commit({...state,settings:{...state.settings,promotionDate,moudjahidChild:value('moudjahidChild'),
-      southernSeniority:checked('southernSeniority'),...Object.fromEntries(reportIdentity.map(name => [name,value(name)]))}});
+      southernSeniority:checked('southernSeniority')}});
     el('seniorityMessage').textContent = t('Recevabilité administrative enregistrée.');
   } catch (error) {
     el('seniorityMessage').textContent = t(humanError(error));
   } finally {
     el('saveSeniority').disabled = false;
+  }
+};
+el('personalForm').onsubmit = async event => {
+  event.preventDefault();
+  if (!database || committing) return;
+  el('savePersonal').disabled = true;
+  try {
+    await commit({...state,settings:{...state.settings,...Object.fromEntries(reportIdentity.map(name => [name,value(name)]))}});
+    el('personalMessage').textContent = t('Données personnelles enregistrées.');
+  } catch (error) {
+    el('personalMessage').textContent = t(humanError(error));
+  } finally {
+    el('savePersonal').disabled = false;
   }
 };
 el('add').onclick = () => openEditor();
@@ -1627,6 +1646,7 @@ function lock(message = '') {
   el('scores').replaceChildren();
   el('eligibility').replaceChildren();
   el('seniorityForm').reset();
+  el('personalForm').reset();
   el('institutionOther').hidden = true;
   el('seniorityMessage').textContent = '';
   displayedSenioritySettings = undefined;
@@ -1781,10 +1801,19 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <section class="hero"><div><p class="eyebrow" id="trackTitle"></p><h1 data-t="Dossier de candidature">Dossier de candidature</h1><p class="lead" data-t="Rassemblez vos justificatifs et suivez vos points avant le dépôt.">Rassemblez vos justificatifs et suivez vos points avant le dépôt.</p></div><div class="hero-actions"><button type="button" id="backup" data-t="Sauvegarder le dossier">Sauvegarder le dossier</button><button type="button" id="exportZip" data-t="Exporter le dossier ZIP">Exporter le dossier ZIP</button><button type="button" id="restore" data-t="Importer">Importer</button><button type="button" id="refreshDossier" data-t="Recharger">Recharger</button><button type="button" id="logout" data-t="Se déconnecter">Se déconnecter</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div></section>
 <div id="alert" role="status" aria-live="polite"></div>
 <section class="scores" id="scores" aria-label="Synthèse du barème"></section>
-<nav class="tabs" aria-label="Sections du dossier"><button data-view="all" class="active" data-t="Tout le dossier">Tout le dossier</button><button data-view="ped" data-t="Pédagogie">Pédagogie</button><button data-view="res" data-t="Recherche">Recherche</button><button data-view="adm" data-t="Pièces administratives">Pièces administratives</button><button data-view="grid" data-t="Barème">Barème</button></nav>
+<nav class="tabs" aria-label="Sections du dossier"><button data-view="me" data-t="Données personnelles">Données personnelles</button><button data-view="all" class="active" data-t="Tout le dossier">Tout le dossier</button><button data-view="ped" data-t="Pédagogie">Pédagogie</button><button data-view="res" data-t="Recherche">Recherche</button><button data-view="adm" data-t="Pièces administratives">Pièces administratives</button><button data-view="grid" data-t="Barème">Barème</button></nav>
 <div class="layout"><section class="panel main-panel" id="workspace"><div class="panel-head"><div><h2 id="viewTitle">Activités et justificatifs</h2><p id="viewCaption"></p></div><button type="button" class="primary" id="add">Ajouter une activité</button></div>
 <div id="filter" class="filter"><input type="search" id="query" aria-label="Rechercher une activité" placeholder="Rechercher un titre ou un justificatif"><select id="proofFilter" aria-label="Filtrer les justificatifs"><option value="" data-t="Tous les justificatifs">Tous les justificatifs</option><option value="missing" data-t="Sans justificatif">Sans justificatif</option><option value="attached" data-t="Avec justificatif">Avec justificatif</option></select></div>
-<div id="records"></div></section>
+<div id="records"></div>
+<form id="personalForm" class="personal" hidden>
+<p class="small" data-t="Ces informations remplissent l’en-tête du rapport CUN 55.">Ces informations remplissent l’en-tête du rapport CUN 55.</p>
+<label for="fullName"><span data-t="Nom et prénom">Nom et prénom</span><input id="fullName" maxlength="200" autocomplete="name"></label>
+<label for="institutionChoice"><span data-t="Établissement universitaire">Établissement universitaire</span><select id="institutionChoice"></select></label><label for="institution" id="institutionOther" hidden><span data-t="Nom de l’établissement">Nom de l’établissement</span><input id="institution" maxlength="200"></label>
+<label for="filiere"><span data-t="Filière">Filière</span><input id="filiere" maxlength="200"></label>
+<label for="specialty"><span data-t="Spécialité">Spécialité</span><input id="specialty" maxlength="200"></label>
+<button type="submit" class="primary" id="savePersonal" data-t="Enregistrer">Enregistrer</button>
+<p id="personalMessage" class="small" role="status"></p>
+</form></section>
 <aside>
 <section class="panel side"><h2 data-t="Recevabilité">Recevabilité</h2>
 <div id="habilitationService" hidden><label class="check"><input type="checkbox" id="service"> <span data-t="Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.">Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.</span></label></div>
@@ -1793,10 +1822,6 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <label for="moudjahidChild"><span data-t="Enfant de moudjahid">Enfant de moudjahid</span><select id="moudjahidChild"><option value="" data-t="Non renseigné">Non renseigné</option><option value="yes" data-t="Oui">Oui</option><option value="no" data-t="Non">Non</option></select></label>
 <label class="check"><input id="southernSeniority" type="checkbox" aria-describedby="southernNote"> <span data-t="Ancienneté Sud (4 ans)">Ancienneté Sud (4 ans)</span></label>
 <p id="southernNote" class="small" data-t="Si votre administration le confirme.">Si votre administration le confirme.</p>
-<label for="fullName"><span data-t="Nom et prénom">Nom et prénom</span><input id="fullName" maxlength="200" autocomplete="name"></label>
-<label for="institutionChoice"><span data-t="Établissement universitaire">Établissement universitaire</span><select id="institutionChoice"></select></label><label for="institution" id="institutionOther" hidden><span data-t="Nom de l’établissement">Nom de l’établissement</span><input id="institution" maxlength="200"></label>
-<label for="filiere"><span data-t="Filière">Filière</span><input id="filiere" maxlength="200"></label>
-<label for="specialty"><span data-t="Spécialité">Spécialité</span><input id="specialty" maxlength="200"></label>
 <button type="submit" id="saveSeniority" data-t="Enregistrer">Enregistrer</button>
 <p id="seniorityMessage" class="small" role="status"></p>
 </form>
