@@ -21,6 +21,12 @@ label:has(> :required) > span:first-child::after{content:' *' / '';color:#a1272b
 .scan-tips summary:focus-visible{outline:2px solid #128e80;outline-offset:3px}
 .scan-tips p{margin:.45rem 0}.scan-tips ul{margin:.45rem 0 0;padding-inline-start:1.3rem}
 .scan-tips li+li{margin-top:.4rem}.scan-tips code{overflow-wrap:anywhere}
+.score[data-progress="low"]{--score-progress:#a42832}
+.score[data-progress="medium"]{--score-progress:#a24a10}
+.score[data-progress="close"]{--score-progress:#795a00}
+.score[data-progress="met"]{--score-progress:#08715e}
+.score[data-progress] .number,.score[data-progress] .hint{color:var(--score-progress)}
+.score[data-progress] .track span{background:var(--score-progress)}
 </style>
 <script type="module">
 // These two values are public. Never place a secret/service_role key here.
@@ -697,13 +703,21 @@ function statusLine(title, met, description) {
   return '<div class="criterion"><strong class="' + (met ? 'ok' : 'warn') + '">' +
     (met ? '✓ ' : '○ ') + html(title) + '</strong><small>' + html(description) + '</small></div>';
 }
+function scoreProgress(total,target) {
+  const ratio = total / target;
+  if (ratio >= 1) return 'met';
+  if (ratio >= .75) return 'close';
+  if (ratio >= .5) return 'medium';
+  return 'low';
+}
 function scoreCard(title,total,target) {
   const suffix = target ? '/ ' + target + ' ' + t('pts') : t('pts');
+  const tone = target ? ' data-progress="' + scoreProgress(total,target) + '"' : '';
   const remainder = target - total;
   const progress = target ? '<div class="track" aria-hidden="true"><span style="width:' +
     Math.min(100,total / target * 100) + '%"></span></div><div class="hint">' +
     (remainder > 0 ? formatPoints(remainder) + ' ' + t('pts à compléter') : t('Seuil atteint')) + '</div>' : '';
-  return '<div class="score"><div class="score-label">' + t(title) + '</div><div class="number">' +
+  return '<div class="score"' + tone + '><div class="score-label">' + t(title) + '</div><div class="number">' +
     formatPoints(total) + ' <small>' + suffix + '</small></div>' + progress + '</div>';
 }
 function grid() {
@@ -778,7 +792,7 @@ function render() {
         threshold + ' · ' + t('Date d’effet limite') + ' : ' + latestDate)) +
     statusLine(t('Publications'),result.publication,t(hab ? 'Article hors thèse comme auteur principal, soumis et publié après la soutenance.' : publicationRules[state.settings.domain])) +
     (hab ? '' : statusLine(t('Encadrement'),result.supervised,t('Minimum : 1 doctorat, 2 magisters ou 4 masters.')) +
-    statusLine(t('Seuils du barème'),result.totals.ped >= 80 && result.totals.res >= result.researchThreshold,'80 / ' + result.researchThreshold + ' ' + t('pts')));
+      statusLine(t('Seuils du barème'),result.totals.ped >= 80 && result.totals.res >= result.researchThreshold,'80 / ' + result.researchThreshold + ' ' + t('pts')));
   el('viewTitle').textContent = t(viewNames[view]);
   el('filter').hidden = el('add').hidden = view === 'grid';
   el('viewCaption').hidden = view === 'grid';
