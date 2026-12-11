@@ -16,6 +16,7 @@
 label:has(> :required) > span:first-child::after{content:' *' / '';color:#a1272b}
 #seniorityForm label.check{margin-bottom:.25rem}
 #seniorityMessage:empty{display:none}
+#formError{white-space:pre-line}
 .scan-tips{margin:.65rem 0 .8rem;color:var(--muted)}
 .scan-tips summary{cursor:pointer;color:var(--teal);font-weight:650;padding:.2rem 0}
 .scan-tips summary:focus-visible{outline:2px solid #128e80;outline-offset:3px}
@@ -146,7 +147,8 @@ function estimate(records, settings) {
   const major = papers.filter(p => p.position !== 'other' || p.principal);
   const count = rank => major.filter(p => p.rank === rank).length;
   const cPapers = major.filter(p => p.rank === 'C' && (p.position === 'first' || p.principal));
-  const twoC = cPapers.some(a => cPapers.some(b => normalize(a.journal) !== normalize(b.journal) && normalize(a.issue) !== normalize(b.issue)));
+  // Two C papers in distinct journals. Issue numbers of different journals are always distinct issues.
+  const twoC = cPapers.some(a => cPapers.some(b => normalize(a.journal) !== normalize(b.journal)));
   const publication = settings.domain === 'shs' ? (count('A') + count('A+') > 0 || (count('B') > 0 && count('C') > 0) || twoC)
     : (count('A+') > 0 || (count('A') > 0 && count('B') >= 2));
   return {
@@ -213,7 +215,7 @@ class CloudDossier {
   }
 
   async #token() {
-    if (!this.#session) throw new Error('Connecte-toi pour accéder à ton dossier.');
+    if (!this.#session) throw new Error('Connectez-vous pour accéder à votre dossier.');
     if (Date.now() + 30_000 < this.#expiresAt) return this.#session.access_token;
     this.#refresh ??= this.#api('/auth/v1/token?grant_type=refresh_token', {
       method:'POST',body:JSON.stringify({refresh_token:this.#session.refresh_token}),headers:this.#json,
@@ -332,13 +334,13 @@ class CloudDossier {
       });
     } catch (error) {
       if (error.status && error.status < 500) await this.#remove(uploaded).catch(() => {});
-      if (error.status === 409) throw new Error('Le dossier a changé sur un autre appareil. Recharge-le avant de réessayer.');
+      if (error.status === 409) throw new Error('Le dossier a changé sur un autre appareil. Rechargez-le avant de réessayer.');
       throw error;
     }
     const rows = await response.json();
     if (rows.length !== 1) {
       await this.#remove(uploaded).catch(() => {});
-      throw new Error('Le dossier a changé sur un autre appareil. Recharge-le avant de réessayer.');
+      throw new Error('Le dossier a changé sur un autre appareil. Rechargez-le avant de réessayer.');
     }
     this.#revision = revision;
     const currentPaths = new Set(records.flatMap(record => record.files.map(file => file.path)));
@@ -484,7 +486,7 @@ const translations = [
 ['Encadrement','Supervision','الإشراف'],
 ['Seuils du barème','Score thresholds','الحدود الدنيا للتنقيط'],
 ['Documents du dossier','Application documents','وثائق الملف'],
-['Les fichiers sont enregistrés dans ton espace privé. La sauvegarde JSON contient aussi les pièces jointes.','Files are stored in your private account. JSON backups include attachments.','تُحفظ الملفات في حسابك الخاص. تتضمن النسخة الاحتياطية بصيغة JSON المرفقات.'],
+['Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.','Files are stored in your private account. JSON backups include attachments.','تُحفظ الملفات في حسابك الخاص. تتضمن النسخة الاحتياطية بصيغة JSON المرفقات.'],
 ['Exporter la synthèse CSV','Export CSV summary','تصدير الملخص بصيغة CSV'],
 ['Activité','Activity','النشاط'],['Volet','Section','المحور'],['Calcul','Calculation','الحساب'],
 ['Seuil atteint','Threshold met','تم بلوغ الحد الأدنى'],['pts à compléter','pts remaining','نقطة متبقية'],['pts','pts','نقطة'],
@@ -534,7 +536,7 @@ const translations = [
 ["Chemin dans le ZIP","Path in ZIP","المسار داخل ملف ZIP"],
 ["À classer","To classify","وثائق تحتاج إلى تصنيف"],
 ['Dossier restauré avec ses justificatifs.','Application restored with its documents.','تم استرجاع الملف مع وثائقه.'],
-['Élément enregistré dans ton dossier privé.','Entry saved in your private application.','تم حفظ العنصر في ملفك الخاص.'],
+['Élément enregistré dans votre dossier privé.','Entry saved in your private application.','تم حفظ العنصر في ملفك الخاص.'],
 ['Élément supprimé.','Entry deleted.','تم حذف العنصر.'],['Saisissez un intitulé.','Enter a title.','أدخل عنوانًا.'],
 ['Déconnexion effectuée.','Signed out.','تم تسجيل الخروج.'],['Dossier rechargé.','Application reloaded.','تمت إعادة تحميل الملف.'],
 ['Remplacer le dossier de ce navigateur par cette sauvegarde, pièces jointes comprises ?','Replace this application and its documents with the backup?','هل تريد استبدال الملف ووثائقه بهذه النسخة الاحتياطية؟'],
@@ -574,7 +576,20 @@ const translations = [
 ['Projet lié à la sécurité alimentaire, à la santé ou à la sécurité énergétique','Project on food security, health or energy security','مشروع في الأمن الغذائي أو الصحة أو الأمن الطاقوي'],
 ['PCT / OMPI exploité','PCT / WIPO patent in use','براءة PCT / الويبو مستغلّة'],['PCT / OMPI enregistré','Registered PCT / WIPO patent','براءة PCT / الويبو مسجّلة'],
 ['semestre','semester','السداسي'],['année','year','السنة'],['base max.','base cap','سقف الأساس'],['forfait','fixed award','تنقيط جزافي'],
-['barème pondéré par position d’auteur','weighted by author position','ترجيح حسب ترتيب المؤلف'],['Maximum total','Total cap','السقف الإجمالي']
+['barème pondéré par position d’auteur','weighted by author position','ترجيح حسب ترتيب المؤلف'],['Maximum total','Total cap','السقف الإجمالي'],
+['Connectez-vous pour accéder à votre dossier.','Sign in to access your application.','سجّل الدخول للوصول إلى ملفك.'],
+['Connectez-vous pour enregistrer le dossier.','Sign in to save the application.','سجّل الدخول لحفظ الملف.'],
+['Une mise à jour est en cours.','An update is in progress.','هناك تحديث قيد التنفيذ.'],
+['Attendez la fin de l’enregistrement.','Wait until saving is finished.','انتظر حتى ينتهي الحفظ.'],
+['Le dossier a changé sur un autre appareil. Rechargez-le avant de réessayer.','The application changed on another device. Reload it before trying again.','تغيّر الملف على جهاز آخر. أعد تحميله قبل المحاولة مجددًا.'],
+['Erreur de connexion à Supabase.','Could not connect to the server.','تعذّر الاتصال بالخادم.'],
+['L’opération a échoué.','The operation failed.','فشلت العملية.'],
+['Le stockage du navigateur est plein. Libérez de l’espace avant de réessayer.','Browser storage is full. Free up space before trying again.','مساحة تخزين المتصفح ممتلئة. حرّر بعض المساحة قبل المحاولة مجددًا.'],
+['Fichier trop volumineux (50 Mo maximum) :','File too large (50 MB maximum):','الملف كبير جدًا (50 ميغابايت كحد أقصى):'],
+['Fichier vide ignoré :','Empty file skipped:','تم تجاهل ملف فارغ:'],
+['Synthèse du barème','Score summary','ملخص التنقيط'],
+['Sections du dossier','Application sections','أقسام الملف'],
+['Filtrer les justificatifs','Filter by supporting documents','تصفية حسب الوثائق الثبوتية']
 ];
 const dictionary = new Map(translations.map(([fr,en,ar])=>[fr,{en,ar}]));
 const locales = ['fr','en','ar'];
@@ -634,6 +649,9 @@ function localize() {
   el('query').placeholder = t('Rechercher un titre ou un justificatif');
   el('query').setAttribute('aria-label',el('query').placeholder);
   el('cancelTop').setAttribute('aria-label',t('Fermer'));
+  el('scores').setAttribute('aria-label',t('Synthèse du barème'));
+  document.querySelector('.tabs').setAttribute('aria-label',t('Sections du dossier'));
+  el('proofFilter').setAttribute('aria-label',t('Filtrer les justificatifs'));
   el('googleStatus').textContent = config.googleEnabled ? '' : t('La connexion Google sera disponible après son activation.');
   if (!configured()) {
     el('loginIntro').hidden = false;
@@ -664,7 +682,7 @@ function announce(message, error = false) {
   el('alert').dataset.error = String(error);
 }
 async function commit(next) {
-  if (!database) throw new Error('Connecte-toi pour enregistrer le dossier.');
+  if (!database) throw new Error('Connectez-vous pour enregistrer le dossier.');
   if (committing) throw new Error('Une mise à jour est en cours.');
   committing = true;
   try {
@@ -925,7 +943,7 @@ function exportCsv() {
       result.details[record.id]?.score ?? '',record.files.map(file => file.name).join(', '),record.notes,
     ]),
   ];
-  download(new Blob(['\uFEFF' + rows.map(row => row.map(csvField).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'Synthese_CUN55.csv');
+  download(new Blob(['\uFEFF' + rows.map(row => row.map(csvField).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),isHab() ? 'Synthese_Habilitation.csv' : 'Synthese_CUN55.csv');
 }
 const zipFolders = {
   adm:'00_Pieces_administratives',
@@ -1087,7 +1105,7 @@ async function backup() {
       }
       records.push({...record,files});
     }
-    download(new Blob([JSON.stringify({format:'cun55-v1',settings:state.settings,records})],{type:'application/json'}),'Sauvegarde_Dossier_CUN55.json');
+    download(new Blob([JSON.stringify({format:'cun55-v1',settings:state.settings,records})],{type:'application/json'}),isHab() ? 'Sauvegarde_Dossier_Habilitation.json' : 'Sauvegarde_Dossier_CUN55.json');
     announce('Sauvegarde créée avec les justificatifs.');
   } finally { el('backup').disabled = false; }
 }
@@ -1099,6 +1117,7 @@ function restoreRecord(record) {
   if (!Object.hasOwn(byId, record?.type) || !Array.isArray(record.files) ||
       stringFields.some(key => typeof record[key] !== 'string' || record[key].length > 2000) ||
       boolFields.some(key => typeof record[key] !== 'boolean') ||
+      (record.afterThesis !== undefined && typeof record.afterThesis !== 'boolean') ||
       !record.id || !record.title ||
       !Number.isFinite(record.manual) || record.manual < 0 || record.manual > 10 ||
       (entry.period && !/^\d{4}\/\d{4}( S[12])?$/.test(record.period)) ||
@@ -1181,11 +1200,16 @@ el('group').onchange = () => { updateTypeList(value('group')); setTypeFields(); 
 el('type').onchange = () => setTypeFields();
 el('cancel').onclick = el('cancelTop').onclick = () => { if (!saving) el('editor').close(); };
 el('editor').oncancel = event => { if (saving) event.preventDefault(); };
+const maxFileSize = 50 * 1024 * 1024;
 el('files').onchange = event => {
+  const refused = [];
   for (const file of event.target.files) {
-    draftFiles.push({name:file.name,blob:file});
+    if (file.size > maxFileSize) refused.push(t('Fichier trop volumineux (50 Mo maximum) :') + ' ' + file.name);
+    else if (!file.size) refused.push(t('Fichier vide ignoré :') + ' ' + file.name);
+    else draftFiles.push({name:file.name,blob:file});
   }
   event.target.value = '';
+  el('formError').textContent = refused.join('\n');
   renderDraftFiles();
 };
 el('fileList').onclick = event => {
@@ -1202,8 +1226,8 @@ el('activityForm').onsubmit = async event => {
     const records = editingId ? state.records.map(item => item.id === editingId ? record : item) : [record,...state.records];
     await commit({...state,records});
     el('editor').close();
-    announce('Élément enregistré dans ton dossier privé.');
-  } catch (error) { el('formError').textContent = humanError(error); }
+    announce('Élément enregistré dans votre dossier privé.');
+  } catch (error) { el('formError').textContent = t(humanError(error)); }
   finally { saving = el('save').disabled = false; }
 };
 el('backup').onclick = use(backup);
@@ -1261,7 +1285,7 @@ async function signOut() {
 el('logout').onclick = signOut;
 el('setupLogout').onclick = signOut;
 el('refreshDossier').onclick = use(async () => {
-  if (committing) throw new Error('Attends la fin de l’enregistrement.');
+  if (committing) throw new Error('Attendez la fin de l’enregistrement.');
   committing = true;
   try {
     state = (await database.read()) || emptyState();
@@ -1384,7 +1408,7 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <p id="seniorityMessage" class="small" role="status"></p>
 </form>
 <div id="eligibility"></div></section>
-<section class="panel side"><h2 data-t="Documents du dossier">Documents du dossier</h2><p data-t="Les fichiers sont enregistrés dans ton espace privé. La sauvegarde JSON contient aussi les pièces jointes.">Les fichiers sont enregistrés dans ton espace privé. La sauvegarde JSON contient aussi les pièces jointes.</p><button type="button" id="csv" data-t="Exporter la synthèse CSV">Exporter la synthèse CSV</button></section>
+<section class="panel side"><h2 data-t="Documents du dossier">Documents du dossier</h2><p data-t="Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.">Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.</p><button type="button" id="csv" data-t="Exporter la synthèse CSV">Exporter la synthèse CSV</button></section>
 </aside></div>
 <footer><span id="sessionDates"></span> · <a target="_blank" rel="noopener" href="https://progres.mesrs.dz/webgrh">PROGRES</a> · <span data-t="Vérification indicative, selon les justificatifs et la commission compétente.">Vérification indicative, selon les justificatifs et la commission compétente.</span></footer>
 </div>
