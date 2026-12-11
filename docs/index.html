@@ -615,7 +615,9 @@ const translations = [
 ['suggestion(s) appliquée(s).','suggestion(s) applied.','اقتراح(ات) تم تطبيقها.'],
 ['Réponse de l’IA illisible : aucun objet JSON valide trouvé.','Unreadable AI answer: no valid JSON object found.','رد غير مقروء: لم يُعثر على كائن JSON صالح.'],
 ['Proposé par l’IA — à vérifier.','Proposed by AI — check it.','اقترحه الذكاء الاصطناعي — يرجى التحقق.'],
-['Cochez au moins une suggestion.','Tick at least one suggestion.','حدّد اقتراحًا واحدًا على الأقل.']
+['Cochez au moins une suggestion.','Tick at least one suggestion.','حدّد اقتراحًا واحدًا على الأقل.'],
+['Choisir un établissement','Choose an institution','اختر مؤسسة'],['Autre (saisir le nom)','Other (type the name)','أخرى (اكتب الاسم)'],
+['Nom de l’établissement','Institution name','اسم المؤسسة']
 ];
 const dictionary = new Map(translations.map(([fr,en,ar])=>[fr,{en,ar}]));
 const locales = ['fr','en','ar'];
@@ -648,6 +650,15 @@ function cunSeniority(settings) {
 }
 const id = () => crypto.randomUUID();
 const reportIdentity = ['fullName','institution','filiere','specialty'];
+// Public higher-education establishments by wilaya (source: fr.wikipedia.org, "Université en Algérie", 2026). Others go through "Autre".
+const establishments = {"01 Adrar":["Université d'Adrar - Ahmed Draïa"],"02 Chlef":["Université de Chlef - Hassiba Benbouali"],"03 Laghouat":["Université de Laghouat - Amar Telidji","Centre universitaire d'Aflou","École normale supérieure de Laghouat (ENS Laghouat) - ENS Taleb Abderrahmane"],"04 Oum El Bouaghi":["Université d'Oum El Bouaghi - Larbi Ben M'hidi"],"05 Batna":["Université Batna 1 - Hadj Lakhdar","Université Batna 2 - Mostefa Ben Boulaid","Centre universitaire de Barika - Si El Haoues"],"06 Béjaïa":["Université de Béjaïa - Abderrahmane Mira"],"07 Biskra":["Université de Biskra - Mohamed Khider"],"08 Béchar":["Université de Béchar - Tahri Mohammed","École normale supérieure de Béchar (ENS Béchar)"],"09 Blida":["Université Blida 1 - Saâd Dahlab","Université Blida 2 - Ali Lounici","École nationale supérieure d'hydraulique (ENSH) - École Abdellah Arbaoui"],"10 Bouira":["Université de Bouira - Akli Mohand Oulhadj"],"11 Tamanrasset":["Université de Tamanrasset - Amine El Okel El Hadj Moussa Ag Akhamouk"],"12 Tébessa":["Université de Tébessa - Larbi-Tebessi"],"13 Tlemcen":["Université de Tlemcen - Abou Bekr Belkaid","Centre universitaire de Maghnia","École supérieure en sciences appliquées de Tlemcen (ESSAT)","École supérieure de management de Tlemcen (ESMT)"],"14 Tiaret":["Université de Tiaret - Ibn Khaldoun","Annexe universitaire de Sougueur","Annexe universitaire de Ksar Chellala"],"15 Tizi Ouzou":["Université de Tizi Ouzou - Mouloud Mammeri"],"16 Alger":["Université Alger 1 - Benyoucef Benkhedda","Université Alger 2 - Abou El Kacem Saadallah","Université Alger 3 - Brahim Soltane Chaibout","Université des sciences et de la technologie Houari Boumédiène (USTHB)","École nationale supérieure de journalisme et des sciences de l'information (ENSJSI)","École nationale supérieure des sciences de la mer et de l'aménagement du littoral (ENSSMAL)","École nationale polytechnique d'Alger (ENP)","École nationale supérieure des travaux publics (ENSTP) - École Francis Jeanson","École supérieure des sciences de l'aliment et des industries agroalimentaires (ESSAIA)","École nationale supérieure agronomique d'Alger (ENSA) - École Kasdi-Merbah","École nationale supérieure d'informatique d'Alger (ESI)","École nationale supérieure des sciences politiques (ENSSP)","École nationale supérieure de technologie d'Alger (ENST)","École nationale supérieure vétérinaire (ENSV) - École Rabie-Bouchama","École polytechnique d'architecture et d'urbanisme (EPAU) - École Hocine Aït Ahmed","École supérieure des sciences appliquées d'Alger (ESSA Alger)","École normale supérieure de Bouzaréah (ENS Bouzaréah) - ENS Cheikh Mubarak Ben Mohamed Brahimi El Mili","École normale supérieure de Kouba (ENS Kouba) - ENS Bachir El Ibrahimi","Institut national de la poste et des technologies de l'information et de la communication (INPTIC)","École nationale de conservation et de restoration des biens culturels (ENCRBC)","Institut supérieur des métiers des arts du spectacle et de l'audiovisuel (ISMAS)","École supérieure des beaux-arts d'Alger (ESBA) - École Ahmed et Rabah Salim Asselah","Institut national supérieur de musique (INSM)","École nationale supérieure de tourisme (ENST)","Université de la Formation Continue (UFC)","École Supérieure de la Sécurité Sociale"],"17 Djelfa":["Université de Djelfa - Ziane Achour"],"18 Jijel":["Université de Jijel - Mohammed Seddik Benyahia"],"19 Sétif":["Université Sétif 1 - Ferhat Abbas","Université Sétif 2 - Mohamed Lamine Debaghine","École normale supérieure de Sétif (ENS Sétif) - ENS Messaoud Zeghar"],"20 Saïda":["Université de Saïda - Dr. Tahar Moulay"],"21 Skikda":["Université de Skikda - du 20 août 1955","École normale supérieure d'enseignement technologique (ENSET)"],"22 Sidi Bel Abbès":["Université de Sidi Bel Abbès - Djillali-Liabès","École supérieure en informatique de Sidi Bel Abbès (ESI SBA) - École du 8 mai 1945"],"23 Annaba":["Université d'Annaba - Badji-Mokhtar","École nationale supérieure des mines et de la métallurgie (ENSMM) - École Amar Laskri","École supérieure des sciences de gestion d'Annaba (ESSG)","École supérieure de technologies industrielles (ESTI)"],"24 Guelma":["Université de Guelma - du 8 mai 1945"],"25 Constantine":["Université Constantine 1 - des frères Mentouri","Université Constantine 2 - Abdelhamid Mehri","Université Constantine 3 - Salah Boubnider","Université des sciences islamiques - de l'Émir Abdelkader","École supérieure de comptabilité et de finances (ESCF)","École nationale polytechnique de Constantine (ENPC)","École nationale supérieure de biotechnologie (ENSB) - École Taoufik Khaznadar","École normale supérieure de Constantine (ENS Constantine) - ENS Assia Djebar"],"26 Médéa":["Université de Médéa - Yahia Farès"],"27 Mostaganem":["Université de Mostaganem - Abdelhamid Ibn Badis","École supérieure agronomique de Mostaganem (ESAM)","École normale supérieure de Mostaganem (ENS Mostaganem)"],"28 M'Sila":["Université de M'Sila - Mohamed Boudiaf","École normale supérieure de Bou Saâda (ENS Bou Saâda)"],"29 Mascara":["Université de Mascara - Mustapha-Stambouli"],"30 Ouargla":["Université de Ouargla - Kasdi-Merbah","École normale supérieure de Ouargla (ENS Ouargla)"],"31 Oran":["Université Oran 1 - Ahmed Ben Bella","Université Oran 2 - Mohamed Ben Ahmed","Université des sciences et de la technologie d'Oran (USTO) - Mohamed Boudiaf","École supérieure d'économie (ESE)","École nationale polytechnique d'Oran (ENPO-MA) - École Maurice Audin","École supérieure en génie électrique et énergétique (ESG2E)","École supérieure des sciences biologiques d'Oran (ESSBO)","École normale supérieure d'Oran (ENS Oran)","Institut national des télécommunications et des technologies de l'information et de la communication (INTTIC) - Institut Abdelhafid-Boussouf","Institut hydrométéorologique de formation et de recherches (IHFR)"],"32 El Bayadh":["Centre universitaire d'El Bayadh - Nour-Bachir"],"33 Illizi":["Centre universitaire d'Illizi"],"34 Bordj Bou Arreridj":["Université de Bordj Bou Arreridj - Mohamed El Bachir El Ibrahimi"],"35 Boumerdès":["Université de Boumerdès - M'hamed Bougara","Institut de génie électrique et d'électronique (IGEE)"],"36 El Tarf":["Université d'El Tarf - Chadli-Bendjedid"],"37 Tindouf":["Centre universitaire de Tindouf"],"38 Tissemsilt":["Université de Tissemsilt - Ahmed Ben Yahia Al Wancharissi"],"39 El Oued":["Université d'El Oued - Hamma Lakhdar"],"40 Khenchela":["Université de Khenchela - Abbès Laghrour","École nationale supérieure des forêts"],"41 Souk Ahras":["Université de Souk Ahras - Mohamed Cherif Messaadia"],"42 Tipaza":["Centre universitaire de Tipaza - Abdallah Morsli","École des hautes études commerciales (EHEC)","École nationale supérieure de management de Koléa (ENSM)","École nationale supérieure de statistique et d'économie appliquée (ENSSEA)","École supérieure de commerce (ESC)","École supérieure de gestion et d'économie numérique (ESGEN)","École supérieure de la magistrature"],"43 Mila":["Université Abdelhafid Boussouf - Mila"],"44 Aïn Defla":["Université de Khemis Miliana - Djilali Bounaâma"],"45 Naâma":["Centre universitaire de Naâma - Ahmed Salhi"],"46 Aïn Témouchent":["Université d'Aïn Témouchent - Belhadj Bouchaib"],"47 Ghardaïa":["Université de Ghardaïa"],"48 Relizane":["Université de Relizane - Ahmed Zabana"]};
+const establishmentNames = new Set(Object.values(establishments).flat());
+function syncInstitution() {
+  const current = el('institution').value.trim();
+  const other = Boolean(current) && !establishmentNames.has(current);
+  el('institutionChoice').value = other ? '__other' : current;
+  el('institutionOther').hidden = !other;
+}
 let state = emptyState();
 let database;
 let committing = false;
@@ -697,9 +708,26 @@ function ruleDetails(rule) {
     (rule.cap ? ' · ' + t('base max.') + ' ' + rule.cap : '') + (rule.fixed ? ' · ' + t('forfait') : '') +
     (rule.bonus ? ' · +' + rule.bonus : '');
 }
+function fillInstitutionChoices() {
+  const keep = el('institution').value;
+  el('institutionChoice').innerHTML = option('','Choisir un établissement') +
+    Object.entries(establishments).map(([wilaya,names]) => '<optgroup label="' + html(wilaya) + '">' +
+      names.map(name => '<option value="' + html(name) + '">' + html(name) + '</option>').join('') + '</optgroup>').join('') +
+    option('__other','Autre (saisir le nom)');
+  el('institution').value = keep;
+  syncInstitution();
+}
+el('institutionChoice').onchange = () => {
+  const choice = el('institutionChoice').value;
+  const other = choice === '__other';
+  el('institutionOther').hidden = !other;
+  el('institution').value = other ? (establishmentNames.has(el('institution').value) ? '' : el('institution').value) : choice;
+  if (other) el('institution').focus();
+};
 el('language').onchange = () => {
   setLocale(el('language').value);
   try { localStorage.setItem('cun55-language',locale); } catch {}
+  fillInstitutionChoices();
   render();
 };
 
@@ -835,6 +863,7 @@ function render() {
     el('moudjahidChild').value = state.settings.moudjahidChild ?? '';
     el('southernSeniority').checked = state.settings.southernSeniority === true;
     for (const name of reportIdentity) el(name).value = state.settings[name] ?? '';
+    syncInstitution();
     el('seniorityMessage').textContent = '';
   }
   const seniority = cunSeniority(state.settings);
@@ -1598,6 +1627,7 @@ function lock(message = '') {
   el('scores').replaceChildren();
   el('eligibility').replaceChildren();
   el('seniorityForm').reset();
+  el('institutionOther').hidden = true;
   el('seniorityMessage').textContent = '';
   displayedSenioritySettings = undefined;
   el('alert').textContent = '';
@@ -1689,6 +1719,7 @@ el('setupForm').onsubmit = async event => {
     committing = el('setupSave').disabled = el('setupLogout').disabled = false;
   }
 };
+fillInstitutionChoices();
 el('loginForm').hidden = !configured();
 el('googleButton').disabled = !configured() || !config.googleEnabled;
 el('googleForm').onsubmit = async event => {
@@ -1763,7 +1794,7 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <label class="check"><input id="southernSeniority" type="checkbox" aria-describedby="southernNote"> <span data-t="Ancienneté Sud (4 ans)">Ancienneté Sud (4 ans)</span></label>
 <p id="southernNote" class="small" data-t="Si votre administration le confirme.">Si votre administration le confirme.</p>
 <label for="fullName"><span data-t="Nom et prénom">Nom et prénom</span><input id="fullName" maxlength="200" autocomplete="name"></label>
-<label for="institution"><span data-t="Établissement universitaire">Établissement universitaire</span><input id="institution" maxlength="200"></label>
+<label for="institutionChoice"><span data-t="Établissement universitaire">Établissement universitaire</span><select id="institutionChoice"></select></label><label for="institution" id="institutionOther" hidden><span data-t="Nom de l’établissement">Nom de l’établissement</span><input id="institution" maxlength="200"></label>
 <label for="filiere"><span data-t="Filière">Filière</span><input id="filiere" maxlength="200"></label>
 <label for="specialty"><span data-t="Spécialité">Spécialité</span><input id="specialty" maxlength="200"></label>
 <button type="submit" id="saveSeniority" data-t="Enregistrer">Enregistrer</button>
