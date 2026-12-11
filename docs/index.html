@@ -227,13 +227,15 @@ class CloudDossier {
     }
   }
 
-  static async startGoogle(kind) {
-    if (!config.googleEnabled || !['professor','habilitation'].includes(kind)) throw new Error('Google indisponible.');
+  static async startGoogle(kind, domain) {
+    if (!config.googleEnabled || !['professor','habilitation'].includes(kind) || !['st','shs'].includes(domain)) {
+      throw new Error('Recommence la connexion Google.');
+    }
     const random = crypto.getRandomValues(new Uint8Array(32));
     const base64url = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
     const verifier = base64url(random);
     const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
-    const pending = {verifier,kind,created:Date.now()};
+    const pending = {verifier,kind,domain,created:Date.now()};
     sessionStorage.setItem('cun55-google-pkce',JSON.stringify(pending));
     const redirect = new URL('.',location.href);
     const endpoint = new URL('/auth/v1/authorize',config.url);
@@ -247,13 +249,14 @@ class CloudDossier {
     sessionStorage.removeItem(key);
     const pending = JSON.parse(raw || 'null');
     if (!pending || !pending.verifier || Date.now() - pending.created > 600_000 ||
-        !['professor','habilitation'].includes(pending.kind)) throw new Error('Recommence la connexion Google.');
+        !['professor','habilitation'].includes(pending.kind) ||
+        (pending.domain !== undefined && !['st','shs'].includes(pending.domain))) throw new Error('Recommence la connexion Google.');
     const response = await this.#api('/auth/v1/token?grant_type=pkce',{
       method:'POST',headers:this.#json,body:JSON.stringify({auth_code:code,code_verifier:pending.verifier}),
     });
     this.#acceptSession(await response.json());
     await this.#checkAccess();
-    return pending.kind;
+    return {kind:pending.kind,domain:pending.domain ?? 'st'};
   }
 
   async signOut() {
@@ -409,7 +412,8 @@ const translations = [
 ['Grille officielle du MESRS','Official MESRS assessment grid','شبكة التقييم الرسمية للوزارة'],
 ['Langue','Language','اللغة'],
 ['Accéder à mon dossier','Access my application','الدخول إلى ملفي'],
-['Choisissez le type de dossier avant de vous inscrire.','Choose an application type before registering.','اختر نوع الملف قبل التسجيل.'],
+['Choisissez le type de dossier et le domaine avant de vous inscrire.','Choose an application type and field before registering.','اختر نوع الملف والمجال قبل التسجيل.'],
+['Choisir un domaine','Choose a field','اختر مجالًا'],
 ['Type de dossier','Application type','نوع الملف'],
 ['Choisir un dossier','Choose an application','اختر ملفًا'],
 ['Continuer avec Google','Continue with Google','المتابعة بحساب Google'],
@@ -1010,11 +1014,11 @@ el('refreshDossier').onclick = use(async () => {
     announce('Dossier rechargé.');
   } finally { committing = false; }
 });
-async function openDossier(connection, registrationKind) {
+async function openDossier(connection, registration) {
   const saved = await connection.read();
   state = saved || emptyState();
-  if (!saved && registrationKind) {
-    state.settings.kind = registrationKind;
+  if (!saved && registration) {
+    state.settings = {...state.settings,...registration};
     state = await connection.save(state);
   }
   database = connection;
@@ -1026,7 +1030,7 @@ el('loginForm').hidden = !configured();
 el('googleButton').disabled = !configured() || !config.googleEnabled;
 el('googleForm').onsubmit = async event => {
   event.preventDefault();
-  try { await CloudDossier.startGoogle(value('kind')); }
+  try { await CloudDossier.startGoogle(value('kind'),value('signupDomain')); }
   catch (error) { el('loginMessage').textContent = t(humanError(error)); }
 };
 localize();
@@ -1049,9 +1053,10 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <main class="wrap">
 <section id="loginPanel" class="panel login-panel">
 <h1 data-t="Accéder à mon dossier">Accéder à mon dossier</h1>
-<p id="loginIntro" data-t="Choisissez le type de dossier avant de vous inscrire.">Choisissez le type de dossier avant de vous inscrire.</p>
+<p id="loginIntro" data-t="Choisissez le type de dossier et le domaine avant de vous inscrire.">Choisissez le type de dossier et le domaine avant de vous inscrire.</p>
 <form id="googleForm">
 <label><span data-t="Type de dossier">Type de dossier</span><select id="kind" required><option value="" data-t="Choisir un dossier">Choisir un dossier</option><option value="professor" data-t="Professeur · CUN 55">Professeur · CUN 55</option><option value="habilitation" data-t="Habilitation · Enseignant-chercheur">Habilitation · Enseignant-chercheur</option></select></label>
+<label><span data-t="Domaine d’évaluation">Domaine d’évaluation</span><select id="signupDomain" required><option value="" data-t="Choisir un domaine">Choisir un domaine</option><option value="shs" data-t="Sciences humaines et sociales">Sciences humaines et sociales</option><option value="st" data-t="Sciences et technologies">Sciences et technologies</option></select></label>
 <button type="submit" class="primary" id="googleButton" data-t="Continuer avec Google">Continuer avec Google</button>
 <p id="googleStatus"></p>
 </form>
