@@ -16,6 +16,8 @@
 label:has(> :required) > span:first-child::after{content:' *' / '';color:#a1272b}
 #seniorityFields label.check{margin-bottom:.25rem}
 .personal{max-width:36rem}.personal label{margin-bottom:.8rem}
+.danger{max-width:36rem;margin-top:2rem;padding:1rem;border:1px solid #c0392b;border-radius:8px}.danger h3{margin:0 0 .4rem;color:#a93226}.danger-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin:.6rem 0}.danger-actions button{border-color:#c0392b;color:#a93226}
+#dangerMessage:empty{display:none}
 #personalMessage:empty{display:none}
 #formError{white-space:pre-line}
 #aiDialog{width:min(780px,calc(100% - 22px))}#aiDialog textarea{font:12px/1.4 ui-monospace,Consolas,monospace}#aiDialog h3{margin:.9rem 0 .4rem}.ai-item{border-top:1px solid var(--line);padding:.5rem 0}.ai-item small{display:block;color:var(--muted);margin-inline-start:1.6rem}#aiAdvice li+li{margin-top:.3rem}
@@ -304,6 +306,46 @@ class CloudDossier {
     await this.#api('/storage/v1/object/' + bucket, {
       method:'DELETE',token:await this.#token(),body:JSON.stringify({prefixes:paths}),headers:this.#json,
     });
+  }
+
+  async #ownFiles() {
+    const prefix = this.#session.user.id + '/';
+    const paths = [];
+    for (let offset = 0; ; offset += 1000) {
+      const response = await this.#api('/storage/v1/object/list/' + bucket, {
+        method:'POST',token:await this.#token(),headers:this.#json,
+        body:JSON.stringify({prefix,limit:1000,offset,sortBy:{column:'name',order:'asc'}}),
+      });
+      const items = (await response.json()).filter(item => item.id);
+      paths.push(...items.map(item => prefix + item.name));
+      if (items.length < 1000) return paths;
+    }
+  }
+
+  async #rpc(name) {
+    try {
+      await this.#api('/rest/v1/rpc/' + name,{method:'POST',token:await this.#token(),body:'{}',headers:this.#json});
+    } catch (error) {
+      if (error.status === 404) throw new Error('La suppression n’est pas encore installée sur le serveur. Contactez l’administrateur du site.');
+      if (/Files remain/.test(error.message)) throw new Error('Des pièces jointes n’ont pas pu être supprimées. Réessayez.');
+      throw error;
+    }
+  }
+
+  // All entries and all files of this account; the account itself stays.
+  async deleteDossier() {
+    await this.#rpc('cun55_delete_dossier');
+    this.#revision = null;
+    const paths = [...new Set([...this.#paths,...await this.#ownFiles()])];
+    this.#paths.clear();
+    for (let i = 0; i < paths.length; i += 500) await this.#remove(paths.slice(i,i + 500));
+  }
+
+  // Dossier, files and sign-in account. The server logs the deletion.
+  async deleteAccount() {
+    await this.deleteDossier();
+    await this.#rpc('cun55_delete_account');
+    this.#session = undefined;
   }
 
   async #upload(file, uploaded) {
@@ -627,6 +669,16 @@ const translations = [
 ['Choisir un établissement','Choose an institution','اختر مؤسسة'],['Autre (saisir le nom)','Other (type the name)','أخرى (اكتب الاسم)'],
 ['Nom de l’établissement','Institution name','اسم المؤسسة'],
 ['Données personnelles','Personal details','البيانات الشخصية'],['Données personnelles enregistrées.','Personal details saved.','تم حفظ البيانات الشخصية.'],
+['Supprimer mes données','Delete my data','حذف بياناتي'],['Supprimer le dossier','Delete the dossier','حذف الملف'],['Supprimer le compte','Delete the account','حذف الحساب'],
+['Pensez à télécharger une sauvegarde avant. La suppression est définitive.','Download a backup first. Deletion is permanent.','نزّل نسخة احتياطية أولًا. الحذف نهائي.'],
+['Supprimer le dossier efface toutes les activités, pièces et données personnelles ; le compte reste. Supprimer le compte efface aussi l’accès.','Deleting the dossier erases all activities, documents and personal details; the account stays. Deleting the account also removes access.','حذف الملف يمحو كل الأنشطة والوثائق والبيانات الشخصية ويبقى الحساب. حذف الحساب يزيل الدخول أيضًا.'],
+['Supprimer tout le dossier : activités, pièces jointes et données personnelles ? Le compte restera ouvert.','Delete the whole dossier: activities, attachments and personal details? The account stays open.','حذف الملف كاملًا: الأنشطة والمرفقات والبيانات الشخصية؟ يبقى الحساب مفتوحًا.'],
+['Supprimer définitivement le compte, le dossier et toutes les pièces jointes ?','Permanently delete the account, the dossier and all attachments?','حذف الحساب والملف وكل المرفقات نهائيًا؟'],
+['SUPPRIMER','DELETE','حذف'],['Tapez SUPPRIMER pour confirmer.','Type SUPPRIMER to confirm.','اكتب SUPPRIMER للتأكيد.'],
+['Suppression annulée.','Deletion cancelled.','تم إلغاء الحذف.'],['Des pièces jointes n’ont pas pu être supprimées. Réessayez.','Some attachments could not be deleted. Try again.','تعذّر حذف بعض المرفقات. أعد المحاولة.'],['Suppression en cours…','Deleting…','جارٍ الحذف…'],
+['Dossier supprimé. Vous pouvez en créer un nouveau.','Dossier deleted. You can create a new one.','تم حذف الملف. يمكنك إنشاء ملف جديد.'],
+['Compte supprimé. Toutes vos données ont été effacées.','Account deleted. All your data has been erased.','تم حذف الحساب ومحو كل بياناتك.'],
+['La suppression n’est pas encore installée sur le serveur. Contactez l’administrateur du site.','Deletion is not installed on the server yet. Contact the site administrator.','الحذف غير مُثبّت على الخادم بعد. اتصل بمسؤول الموقع.'],
 ['Date d’effet et ancienneté Sud : onglet Données personnelles.','Promotion date and South seniority: Personal details tab.','تاريخ سريان الترقية والأقدمية في الجنوب: تبويب البيانات الشخصية.'],
 ['Ces informations remplissent l’en-tête du rapport CUN 55.','These details fill the header of the CUN 55 report.','تُستعمل هذه المعلومات لملء رأس تقرير الدورة 55.']
 ];
@@ -893,7 +945,7 @@ function render() {
   el('filter').hidden = el('add').hidden = view === 'grid' || view === 'me';
   el('viewCaption').hidden = view === 'grid' || view === 'me';
   el('records').hidden = view === 'me';
-  el('personalForm').hidden = view !== 'me';
+  el('personalForm').hidden = el('dangerZone').hidden = view !== 'me';
   el('add').textContent = t(view === 'adm' ? 'Ajouter une pièce' : 'Ajouter une activité');
   for (const tab of document.querySelectorAll('[data-view]')) {
     tab.classList.toggle('active',tab.dataset.view === view);
@@ -1560,6 +1612,39 @@ el('personalForm').onsubmit = async event => {
     el('savePersonal').disabled = false;
   }
 };
+function confirmWord() {
+  const word = t('SUPPRIMER');
+  return window.prompt(t('Tapez SUPPRIMER pour confirmer.').replace('SUPPRIMER',word))?.trim().toUpperCase() === word.toUpperCase();
+}
+async function dangerous(button, question, action) {
+  if (!database || committing) return;
+  if (!window.confirm(t(question)) || !confirmWord()) {
+    el('dangerMessage').textContent = t('Suppression annulée.');
+    return;
+  }
+  committing = el('deleteDossier').disabled = el('deleteAccount').disabled = true;
+  el('dangerMessage').textContent = t('Suppression en cours…');
+  try { await action(); }
+  catch (error) { el('dangerMessage').textContent = t(humanError(error)); }
+  finally { committing = el('deleteDossier').disabled = el('deleteAccount').disabled = false; }
+}
+el('deleteDossier').onclick = () => dangerous(el('deleteDossier'),
+  'Supprimer tout le dossier : activités, pièces jointes et données personnelles ? Le compte restera ouvert.', async () => {
+    await database.deleteDossier();
+    state = emptyState();
+    displayedSenioritySettings = undefined;
+    el('dangerMessage').textContent = '';
+    view = 'all';
+    el('privateApp').hidden = true;
+    el('setupPanel').hidden = false;
+    el('setupMessage').textContent = t('Dossier supprimé. Vous pouvez en créer un nouveau.');
+  });
+el('deleteAccount').onclick = () => dangerous(el('deleteAccount'),
+  'Supprimer définitivement le compte, le dossier et toutes les pièces jointes ?', async () => {
+    await database.deleteAccount();
+    committing = false;
+    lock('Compte supprimé. Toutes vos données ont été effacées.');
+  });
 el('add').onclick = () => openEditor();
 el('records').onclick = use(async event => {
   const button = event.target.closest('button');
@@ -1641,7 +1726,7 @@ function lock(message = '') {
   el('eligibility').replaceChildren();
   el('personalForm').reset();
   el('institutionOther').hidden = true;
-  el('personalMessage').textContent = '';
+  el('personalMessage').textContent = el('dangerMessage').textContent = '';
   displayedSenioritySettings = undefined;
   el('alert').textContent = '';
   el('fileList').replaceChildren();
@@ -1812,7 +1897,14 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 </div>
 <button type="submit" class="primary" id="savePersonal" data-t="Enregistrer">Enregistrer</button>
 <p id="personalMessage" class="small" role="status"></p>
-</form></section>
+</form>
+<section id="dangerZone" class="danger" hidden>
+<h3 data-t="Supprimer mes données">Supprimer mes données</h3>
+<p class="small" data-t="Pensez à télécharger une sauvegarde avant. La suppression est définitive.">Pensez à télécharger une sauvegarde avant. La suppression est définitive.</p>
+<div class="danger-actions"><button type="button" id="deleteDossier" data-t="Supprimer le dossier">Supprimer le dossier</button><button type="button" id="deleteAccount" data-t="Supprimer le compte">Supprimer le compte</button></div>
+<p class="small" data-t="Supprimer le dossier efface toutes les activités, pièces et données personnelles ; le compte reste. Supprimer le compte efface aussi l’accès.">Supprimer le dossier efface toutes les activités, pièces et données personnelles ; le compte reste. Supprimer le compte efface aussi l’accès.</p>
+<p id="dangerMessage" class="small" role="status"></p>
+</section></section>
 <aside>
 <section class="panel side"><h2 data-t="Recevabilité">Recevabilité</h2>
 <div id="habilitationService" hidden><label class="check"><input type="checkbox" id="service"> <span data-t="Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.">Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.</span></label></div>
