@@ -328,6 +328,7 @@ class CloudDossier {
     } catch (error) {
       if (error.status === 404) throw new Error('La suppression n’est pas encore installée sur le serveur. Contactez l’administrateur du site.');
       if (/Files remain/.test(error.message)) throw new Error('Des pièces jointes n’ont pas pu être supprimées. Réessayez.');
+      if (/Admin account/.test(error.message)) throw new Error('Compte administrateur : il ne peut pas être supprimé.');
       throw error;
     }
   }
@@ -341,8 +342,20 @@ class CloudDossier {
     for (let i = 0; i < paths.length; i += 500) await this.#remove(paths.slice(i,i + 500));
   }
 
+  // Admin accounts cannot be deleted (server rule). False when the server function is missing.
+  async isAdmin() {
+    try {
+      const response = await this.#api('/rest/v1/rpc/cun55_is_admin',{method:'POST',token:await this.#token(),body:'{}',headers:this.#json});
+      return await response.json() === true;
+    } catch (error) {
+      if (error.status === 404) return false;
+      throw error;
+    }
+  }
+
   // Dossier, files and sign-in account. The server logs the deletion.
   async deleteAccount() {
+    if (await this.isAdmin()) throw new Error('Compte administrateur : il ne peut pas être supprimé.');
     await this.deleteDossier();
     await this.#rpc('cun55_delete_account');
     this.#session = undefined;
@@ -675,7 +688,7 @@ const translations = [
 ['Supprimer tout le dossier : activités, pièces jointes et données personnelles ? Le compte restera ouvert.','Delete the whole dossier: activities, attachments and personal details? The account stays open.','حذف الملف كاملًا: الأنشطة والمرفقات والبيانات الشخصية؟ يبقى الحساب مفتوحًا.'],
 ['Supprimer définitivement le compte, le dossier et toutes les pièces jointes ?','Permanently delete the account, the dossier and all attachments?','حذف الحساب والملف وكل المرفقات نهائيًا؟'],
 ['SUPPRIMER','DELETE','حذف'],['Tapez SUPPRIMER pour confirmer.','Type SUPPRIMER to confirm.','اكتب SUPPRIMER للتأكيد.'],
-['Suppression annulée.','Deletion cancelled.','تم إلغاء الحذف.'],['Des pièces jointes n’ont pas pu être supprimées. Réessayez.','Some attachments could not be deleted. Try again.','تعذّر حذف بعض المرفقات. أعد المحاولة.'],['Suppression en cours…','Deleting…','جارٍ الحذف…'],
+['Suppression annulée.','Deletion cancelled.','تم إلغاء الحذف.'],['Compte administrateur : il ne peut pas être supprimé.','Administrator account: it cannot be deleted.','حساب المسؤول: لا يمكن حذفه.'],['Des pièces jointes n’ont pas pu être supprimées. Réessayez.','Some attachments could not be deleted. Try again.','تعذّر حذف بعض المرفقات. أعد المحاولة.'],['Suppression en cours…','Deleting…','جارٍ الحذف…'],
 ['Dossier supprimé. Vous pouvez en créer un nouveau.','Dossier deleted. You can create a new one.','تم حذف الملف. يمكنك إنشاء ملف جديد.'],
 ['Compte supprimé. Toutes vos données ont été effacées.','Account deleted. All your data has been erased.','تم حذف الحساب ومحو كل بياناتك.'],
 ['La suppression n’est pas encore installée sur le serveur. Contactez l’administrateur du site.','Deletion is not installed on the server yet. Contact the site administrator.','الحذف غير مُثبّت على الخادم بعد. اتصل بمسؤول الموقع.'],
@@ -1727,6 +1740,8 @@ function lock(message = '') {
   el('personalForm').reset();
   el('institutionOther').hidden = true;
   el('personalMessage').textContent = el('dangerMessage').textContent = '';
+  el('deleteAccount').hidden = false;
+  el('adminNote').hidden = true;
   displayedSenioritySettings = undefined;
   el('alert').textContent = '';
   el('fileList').replaceChildren();
@@ -1788,6 +1803,9 @@ function showDossier(saved) {
 async function openDossier(connection) {
   const saved = await connection.read();
   database = connection;
+  const admin = await connection.isAdmin().catch(() => false);
+  el('deleteAccount').hidden = admin;
+  el('adminNote').hidden = !admin;
   el('loginPanel').hidden = true;
   if (saved) showDossier(saved);
   else {
@@ -1902,6 +1920,7 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <h3 data-t="Supprimer mes données">Supprimer mes données</h3>
 <p class="small" data-t="Pensez à télécharger une sauvegarde avant. La suppression est définitive.">Pensez à télécharger une sauvegarde avant. La suppression est définitive.</p>
 <div class="danger-actions"><button type="button" id="deleteDossier" data-t="Supprimer le dossier">Supprimer le dossier</button><button type="button" id="deleteAccount" data-t="Supprimer le compte">Supprimer le compte</button></div>
+<p id="adminNote" class="small" hidden data-t="Compte administrateur : il ne peut pas être supprimé.">Compte administrateur : il ne peut pas être supprimé.</p>
 <p class="small" data-t="Supprimer le dossier efface toutes les activités, pièces et données personnelles ; le compte reste. Supprimer le compte efface aussi l’accès.">Supprimer le dossier efface toutes les activités, pièces et données personnelles ; le compte reste. Supprimer le compte efface aussi l’accès.</p>
 <p id="dangerMessage" class="small" role="status"></p>
 </section></section>
