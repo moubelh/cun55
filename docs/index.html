@@ -447,7 +447,21 @@ const translations = [
 ['Domaine d’évaluation','Assessment field','مجال التقييم'],
 ['Sciences et technologies','Science and technology','العلوم والتكنولوجيا'],
 ['Sciences humaines et sociales','Humanities and social sciences','العلوم الإنسانية والاجتماعية'],
-['5 ans d’exercice effectif comme MCA au 31 décembre 2026','Five years of active service as MCA by 31 December 2026','خمس سنوات من الخدمة الفعلية برتبة أستاذ محاضر «أ» إلى غاية 31 ديسمبر 2026'],
+['Date d’effet de la dernière promotion au grade de MCA','Effective date of the last promotion to MCA','تاريخ سريان آخر ترقية إلى رتبة أستاذ محاضر قسم «أ»'],
+['Enfant de moudjahid','Child of a moudjahid','ابن أو ابنة مجاهد'],
+['Non renseigné','Unspecified','غير محدد'],
+['Oui','Yes','نعم'],
+['Non','No','لا'],
+['Appliquer le seuil Sud de 4 ans','Apply the 4-year southern service threshold','تطبيق شرط الأقدمية في الجنوب (4 سنوات)'],
+['Activez cette option si votre administration confirme que le seuil Sud s’applique à votre candidature.','Enable this option if your administration confirms that the southern threshold applies to your application.','فعّل هذا الخيار إذا أكدت إدارتك انطباق شرط الأقدمية في الجنوب على ترشحك.'],
+['La déclaration « Enfant de moudjahid » ne modifie pas le calcul d’ancienneté.','The child-of-a-moudjahid declaration does not change the seniority calculation.','التصريح بصفة ابن أو ابنة مجاهد لا يغيّر حساب الأقدمية.'],
+['Date de promotion à renseigner','Enter the promotion date','أدخل تاريخ الترقية'],
+['Seuil d’ancienneté atteint','Seniority threshold met','تم بلوغ شرط الأقدمية'],
+['Seuil d’ancienneté non atteint','Seniority threshold not met','لم يتم بلوغ شرط الأقدمية'],
+['5 ans au 31 décembre 2026','5 years by 31 December 2026','5 سنوات إلى غاية 31 ديسمبر 2026'],
+['4 ans au 31 décembre 2026 (seuil Sud déclaré)','4 years by 31 December 2026 (declared southern threshold)','4 سنوات إلى غاية 31 ديسمبر 2026 (شرط الجنوب المصرّح به)'],
+['Date d’effet limite','Latest qualifying effective date','آخر تاريخ سريان مستوفٍ للشرط'],
+['Recevabilité administrative enregistrée.','Administrative eligibility saved.','تم حفظ بيانات القبول الإداري.'],
 ['Conditions administratives vérifiées','Administrative requirements checked','تم التحقق من الشروط الإدارية'],
 ['Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.','Habilitation: MCB rank, three years of active service, doctorate held for at least one year and the same doctoral field.','التأهيل: رتبة أستاذ محاضر «ب»، ثلاث سنوات من النشاط الفعلي، شهادة دكتوراه منذ سنة على الأقل وفي الشعبة نفسها.'],
 ['Ancienneté','Length of service','الأقدمية'],
@@ -551,6 +565,17 @@ const publicationRules = {
   shs:'1 A ou 1 B + 1 C avec auteur principal ou deuxième. Autre possibilité : 2 C comme auteur principal, revues et numéros distincts.',
 };
 const emptyState = () => ({settings:{domain:'st',service:false,kind:'professor'},records:[]});
+function validPromotionDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
+}
+function cunSeniority(settings) {
+  const southern = settings.southernSeniority === true;
+  const latest = southern ? '2022-12-31' : '2021-12-31';
+  const date = settings.promotionDate;
+  return {southern,latest,hasDate:validPromotionDate(date),met:validPromotionDate(date) && date <= latest};
+}
 const id = () => crypto.randomUUID();
 let state = emptyState();
 let database;
@@ -559,6 +584,7 @@ let view = 'all';
 let draftFiles = [];
 let editingId = null;
 let saving = false;
+let displayedSenioritySettings;
 const kindOf = settings => settings.kind === 'habilitation' ? 'habilitation' : 'professor';
 const isHab = () => kindOf(state.settings) === 'habilitation';
 const activeRules = () => isHab() ? habilitationRules : byId;
@@ -715,12 +741,25 @@ function render() {
     scoreCard('Recherche',result.totals.res,hab ? null : result.researchThreshold) +
     '<div class="score"><div class="score-label">' + t('Justificatifs collectés') + '</div><div class="number">' + attachments +
     ' <small>' + t('fichier(s)') + '</small></div><div class="hint">' + missing + ' ' + t('élément(s) sans justificatif') + '</div></div>';
+  el('habilitationService').hidden = !hab;
+  el('seniorityForm').hidden = hab;
   el('service').checked = state.settings.service;
-  const requirements = hab ? 'Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.' :
-    '5 ans d’exercice effectif comme MCA au 31 décembre 2026';
-  el('serviceText').textContent = t(requirements);
-  el('eligibility').innerHTML = statusLine(t(hab ? 'Conditions administratives vérifiées' : 'Ancienneté'),state.settings.service,
-    t(state.settings.service ? 'Confirmée par le candidat' : 'À confirmer avec l’état des services')) +
+  if (displayedSenioritySettings !== state.settings) {
+    displayedSenioritySettings = state.settings;
+    el('promotionDate').value = state.settings.promotionDate ?? '';
+    el('moudjahidChild').value = state.settings.moudjahidChild ?? '';
+    el('southernSeniority').checked = state.settings.southernSeniority === true;
+    el('seniorityMessage').textContent = '';
+  }
+  const seniority = cunSeniority(state.settings);
+  const latestDate = new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:'UTC'}).format(new Date(seniority.latest));
+  const threshold = t(seniority.southern ? '4 ans au 31 décembre 2026 (seuil Sud déclaré)' : '5 ans au 31 décembre 2026');
+  const seniorityStatus = seniority.hasDate ? (seniority.met ? 'Seuil d’ancienneté atteint' : 'Seuil d’ancienneté non atteint') : 'Date de promotion à renseigner';
+  el('eligibility').innerHTML = (hab
+    ? statusLine(t('Conditions administratives vérifiées'),state.settings.service,
+        t(state.settings.service ? 'Confirmée par le candidat' : 'À confirmer avec l’état des services'))
+    : statusLine(t('Ancienneté') + ' · ' + t(seniorityStatus),seniority.met,
+        threshold + ' · ' + t('Date d’effet limite') + ' : ' + latestDate)) +
     statusLine(t('Publications'),result.publication,t(hab ? 'Article hors thèse comme auteur principal, soumis et publié après la soutenance.' : publicationRules[state.settings.domain])) +
     (hab ? '' : statusLine(t('Encadrement'),result.supervised,t('Minimum : 1 doctorat, 2 magisters ou 4 masters.')) +
     statusLine(t('Seuils du barème'),result.totals.ped >= 80 && result.totals.res >= result.researchThreshold,'80 / ' + result.researchThreshold + ' ' + t('pts')));
@@ -895,6 +934,10 @@ async function restore(event) {
   catch { invalidBackup(); }
   if (data?.format !== 'cun55-v1' || !Array.isArray(data.records) ||
       !['st','shs'].includes(data.settings?.domain) || typeof data.settings.service !== 'boolean') invalidBackup();
+  const {promotionDate,moudjahidChild,southernSeniority} = data.settings;
+  if ((promotionDate !== undefined && promotionDate !== '' && !validPromotionDate(promotionDate)) ||
+      (moudjahidChild !== undefined && !['','yes','no'].includes(moudjahidChild)) ||
+      (southernSeniority !== undefined && typeof southernSeniority !== 'boolean')) invalidBackup();
   if (kindOf(data.settings) !== kindOf(state.settings)) throw new Error(t('Cette sauvegarde correspond à un autre parcours.'));
   const records = data.records.map(restoreRecord);
   if (new Set(records.map(record => record.id)).size !== records.length) invalidBackup();
@@ -914,6 +957,25 @@ el('service').onchange = use(async () => {
   try { await commit({...state,settings:{...state.settings,service:checked('service')}}); }
   catch (error) { render(); throw error; }
 });
+el('seniorityForm').onsubmit = async event => {
+  event.preventDefault();
+  if (!database || isHab() || committing) return;
+  const promotionDate = value('promotionDate');
+  if (promotionDate && !validPromotionDate(promotionDate)) {
+    el('seniorityMessage').textContent = t('Date de promotion à renseigner');
+    return;
+  }
+  el('saveSeniority').disabled = true;
+  try {
+    await commit({...state,settings:{...state.settings,promotionDate,moudjahidChild:value('moudjahidChild'),
+      southernSeniority:checked('southernSeniority')}});
+    el('seniorityMessage').textContent = t('Recevabilité administrative enregistrée.');
+  } catch (error) {
+    el('seniorityMessage').textContent = t(humanError(error));
+  } finally {
+    el('saveSeniority').disabled = false;
+  }
+};
 el('add').onclick = () => openEditor();
 el('records').onclick = use(async event => {
   const button = event.target.closest('button');
@@ -969,6 +1031,9 @@ function lock(message = '') {
   el('records').replaceChildren();
   el('scores').replaceChildren();
   el('eligibility').replaceChildren();
+  el('seniorityForm').reset();
+  el('seniorityMessage').textContent = '';
+  displayedSenioritySettings = undefined;
   el('alert').textContent = '';
   el('fileList').replaceChildren();
   el('activityForm').reset();
@@ -1122,7 +1187,18 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <div id="filter" class="filter"><input type="search" id="query" aria-label="Rechercher une activité" placeholder="Rechercher un titre ou un justificatif"><select id="proofFilter" aria-label="Filtrer les justificatifs"><option value="" data-t="Tous les justificatifs">Tous les justificatifs</option><option value="missing" data-t="Sans justificatif">Sans justificatif</option><option value="attached" data-t="Avec justificatif">Avec justificatif</option></select></div>
 <div id="records"></div></section>
 <aside>
-<section class="panel side"><h2 data-t="Recevabilité">Recevabilité</h2><label class="check"><input type="checkbox" id="service"> <span><span id="serviceText"></span></span></label><div id="eligibility"></div></section>
+<section class="panel side"><h2 data-t="Recevabilité">Recevabilité</h2>
+<div id="habilitationService" hidden><label class="check"><input type="checkbox" id="service"> <span data-t="Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.">Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.</span></label></div>
+<form id="seniorityForm" hidden>
+<label for="promotionDate"><span data-t="Date d’effet de la dernière promotion au grade de MCA">Date d’effet de la dernière promotion au grade de MCA</span><input id="promotionDate" type="date"></label>
+<label for="moudjahidChild"><span data-t="Enfant de moudjahid">Enfant de moudjahid</span><select id="moudjahidChild" aria-describedby="moudjahidNote"><option value="" data-t="Non renseigné">Non renseigné</option><option value="yes" data-t="Oui">Oui</option><option value="no" data-t="Non">Non</option></select></label>
+<p id="moudjahidNote" class="small" data-t="La déclaration « Enfant de moudjahid » ne modifie pas le calcul d’ancienneté.">La déclaration « Enfant de moudjahid » ne modifie pas le calcul d’ancienneté.</p>
+<label class="check"><input id="southernSeniority" type="checkbox" aria-describedby="southernNote"> <span data-t="Appliquer le seuil Sud de 4 ans">Appliquer le seuil Sud de 4 ans</span></label>
+<p id="southernNote" class="small" data-t="Activez cette option si votre administration confirme que le seuil Sud s’applique à votre candidature.">Activez cette option si votre administration confirme que le seuil Sud s’applique à votre candidature.</p>
+<button type="submit" id="saveSeniority" data-t="Enregistrer">Enregistrer</button>
+<p id="seniorityMessage" class="small" role="status"></p>
+</form>
+<div id="eligibility"></div></section>
 <section class="panel side"><h2 data-t="Documents du dossier">Documents du dossier</h2><p data-t="Les fichiers sont enregistrés dans ton espace privé. La sauvegarde JSON contient aussi les pièces jointes.">Les fichiers sont enregistrés dans ton espace privé. La sauvegarde JSON contient aussi les pièces jointes.</p><button type="button" id="csv" data-t="Exporter la synthèse CSV">Exporter la synthèse CSV</button></section>
 </aside></div>
 <footer><span id="sessionDates"></span> · <a target="_blank" rel="noopener" href="https://progres.mesrs.dz/webgrh">PROGRES</a> · <span data-t="Vérification indicative, selon les justificatifs et la commission compétente.">Vérification indicative, selon les justificatifs et la commission compétente.</span></footer>
