@@ -526,6 +526,13 @@ const translations = [
 ['Article hors thèse comme auteur principal, soumis et publié après la soutenance.','Lead-author paper outside the thesis, submitted and published after the defense.','مقال خارج الأطروحة بصفة المؤلف الرئيسي، أُرسل ونُشر بعد المناقشة.'],
 ['Minimum : 1 doctorat, 2 magisters ou 4 masters.','Minimum: one PhD, two magisters or four master’s projects.','الحد الأدنى: دكتوراه واحدة أو مذكرتا ماجستير أو أربع مذكرات ماستر.'],
 ['Sauvegarde créée avec les justificatifs.','Backup created with attachments.','تم حفظ النسخة الاحتياطية مع الوثائق.'],
+["Exporter le dossier ZIP","Export application ZIP","تصدير الملف بصيغة ZIP"],
+["Préparation du ZIP…","Preparing ZIP…","جارٍ إعداد ملف ZIP…"],
+["ZIP prêt. Extrayez-le, puis déposez les pièces dans les rubriques correspondantes sur PROGRÈS.","ZIP ready. Extract it, then upload the files to the corresponding sections in PROGRÈS.","ملف ZIP جاهز. فكّ ضغطه ثم أودع الوثائق في الأقسام المناسبة على منصة PROGRÈS."],
+["Ajoutez au moins un justificatif avant d’exporter le dossier.","Add at least one supporting document before exporting the application.","أضف وثيقة ثبوتية واحدة على الأقل قبل تصدير الملف."],
+["Le dossier dépasse la taille maximale de cet export ZIP.","The application exceeds the maximum size for this ZIP export.","يتجاوز الملف الحجم الأقصى لهذا التصدير بصيغة ZIP."],
+["Chemin dans le ZIP","Path in ZIP","المسار داخل ملف ZIP"],
+["À classer","To classify","وثائق تحتاج إلى تصنيف"],
 ['Dossier restauré avec ses justificatifs.','Application restored with its documents.','تم استرجاع الملف مع وثائقه.'],
 ['Élément enregistré dans ton dossier privé.','Entry saved in your private application.','تم حفظ العنصر في ملفك الخاص.'],
 ['Élément supprimé.','Entry deleted.','تم حذف العنصر.'],['Saisissez un intitulé.','Enter a title.','أدخل عنوانًا.'],
@@ -920,6 +927,154 @@ function exportCsv() {
   ];
   download(new Blob(['\uFEFF' + rows.map(row => row.map(csvField).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'Synthese_CUN55.csv');
 }
+const zipFolders = {
+  adm:'00_Pieces_administratives',
+  ped:'01_Pedagogie',
+  res:'02_Recherche',
+  other:'03_A_classer',
+};
+const habilitationResearchOrder = [
+  'article','patent','intl','national','cophd','book','phdtraining','event','coop','expert','project',
+];
+const zipNumber = (n,width = 2) => String(n).padStart(width,'0');
+function zipSegment(value,fallback,max = 90) {
+  const segment = value.normalize('NFC').replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]/gu,'_')
+    .replace(/\s+/gu,' ').trim().replace(/^[. ]+|[. ]+$/g,'');
+  return Array.from(segment).slice(0,max).join('').replace(/[. ]+$/g,'') || fallback;
+}
+function zipFileName(name) {
+  const suffix = name.match(/\.[a-z0-9]{1,12}$/i)?.[0] || '';
+  const stem = suffix ? name.slice(0,-suffix.length) : name;
+  return zipSegment(stem,'Document',45) + suffix;
+}
+function zipFolderFor(criterion,n) {
+  const group = zipFolders[criterion.group];
+  const name = zipSegment(criterion.name,'Critere',50);
+  if (criterion.group === 'ped') {
+    const teaching = n <= 4;
+    return group + '/' + (teaching ? '01_Enseignements' : '02_Activites_pedagogiques') +
+      '/' + zipNumber(teaching ? n : n - 4) + '_' + name;
+  }
+  return group + '/' + zipNumber(n) + '_' + name;
+}
+function planZip(records,criterionRules,hab) {
+  const entries = [];
+  const rows = [[t('Volet'),t('Critère'),t('Intitulé'),t('Période'),t('Rang'),t('Chemin dans le ZIP')]];
+  const append = (record,index,folder,group,name) => {
+    const activity = zipNumber(index,3) + '_' + zipSegment(
+      [record.title,record.period].filter(Boolean).join(' - '),'Activite',50);
+    const context = [t(group),t(name),record.title,record.period,record.rank];
+    if (!record.files.length) rows.push([...context,t('Sans justificatif')]);
+    for (const [fileIndex,file] of record.files.entries()) {
+      const path = folder + '/' + activity + '/' + zipNumber(fileIndex + 1,3) + '_' + zipFileName(file.name);
+      entries.push({path,file});
+      rows.push([...context,path]);
+    }
+  };
+  for (const group of ['adm','ped','res']) {
+    const criteria = group === 'res' && hab
+      ? habilitationResearchOrder.map(id => criterionRules[id])
+      : Object.values(criterionRules).filter(rule => rule.group === group);
+    for (const [ruleIndex,criterion] of criteria.entries()) {
+      const folder = zipFolderFor(criterion,ruleIndex + 1);
+      const matching = records.filter(record => record.type === criterion.id);
+      for (const [recordIndex,record] of matching.entries()) {
+        const rankFolders = {'A+':'01_Rang_A_plus',A:'02_Rang_A',B:'03_Rang_B',C:'04_Rang_C'};
+        const rank = criterion.id === 'article' ? '/' + (rankFolders[record.rank] || '05_Autres_rangs') : '';
+        append(record,recordIndex + 1,folder + rank,groups[group],criterion.name);
+      }
+    }
+  }
+  const unclassified = records.filter(record => !Object.hasOwn(criterionRules,record.type));
+  for (const [index,record] of unclassified.entries()) {
+    append(record,index + 1,zipFolders.other,'À classer',byId[record.type]?.name || record.type);
+  }
+  return {entries,rows};
+}
+
+const zipCrcTable = Uint32Array.from({length:256},(_,i) => {
+  for (let bit = 0; bit < 8; bit++) i = (i >>> 1) ^ ((i & 1) ? 0xedb88320 : 0);
+  return i;
+});
+async function zipCrc(blob) {
+  let crc = 0xffffffff;
+  for await (const chunk of blob.stream()) {
+    for (const byte of chunk) crc = zipCrcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+// Store original file bytes and write the ZIP32 headers and central directory.
+async function makeZip(entries,readFile) {
+  const maxZip32 = 0xfffffffe;
+  if (entries.length > 0xfffe) throw new Error('Le dossier dépasse la taille maximale de cet export ZIP.');
+  const encoder = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  let directoryLength = 0;
+  const date = new Date();
+  const dosDate = ((date.getFullYear()-1980) << 9) | ((date.getMonth()+1) << 5) | date.getDate();
+  const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+  for (const entry of entries) {
+    const bytes = entry.blob || await readFile(entry.file);
+    const name = encoder.encode(entry.path);
+    const localSize = 30 + name.length + bytes.size;
+    if (name.length > 0xffff || offset + localSize + directoryLength + 46 + name.length + 22 > maxZip32) {
+      throw new Error('Le dossier dépasse la taille maximale de cet export ZIP.');
+    }
+    const crc = await zipCrc(bytes);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0,0x04034b50,true);
+    local.setUint16(4,20,true);
+    local.setUint16(6,0x0800,true); // UTF-8 names, no compression.
+    local.setUint16(10,dosTime,true);
+    local.setUint16(12,dosDate,true);
+    local.setUint32(14,crc,true);
+    local.setUint32(18,bytes.size,true);
+    local.setUint32(22,bytes.size,true);
+    local.setUint16(26,name.length,true);
+    parts.push(local.buffer,name,bytes);
+
+    const dir = new DataView(new ArrayBuffer(46));
+    dir.setUint32(0,0x02014b50,true);
+    dir.setUint16(4,20,true);
+    new Uint8Array(dir.buffer,6,26).set(new Uint8Array(local.buffer,4,26));
+    dir.setUint32(42,offset,true);
+    central.push(dir.buffer,name);
+    directoryLength += dir.byteLength + name.length;
+    offset += localSize;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);
+  end.setUint16(8,entries.length,true);
+  end.setUint16(10,entries.length,true);
+  end.setUint32(12,directoryLength,true);
+  end.setUint32(16,offset,true);
+  return new Blob([...parts,...central,end.buffer],{type:'application/zip'});
+}
+async function exportZip() {
+  const button = el('exportZip');
+  if (button.disabled) return;
+  const connection = database;
+  if (!connection) return;
+  const hab = isHab();
+  const {entries,rows} = planZip(state.records,activeRules(),hab);
+  if (!entries.length) {
+    announce('Ajoutez au moins un justificatif avant d’exporter le dossier.',true);
+    return;
+  }
+  button.disabled = true;
+  announce('Préparation du ZIP…');
+  try {
+    const index = new Blob(['\uFEFF' + rows.map(row => row.map(csvField).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+    const archive = await makeZip([{path:'Index_des_justificatifs.csv',blob:index},...entries],file => connection.download(file));
+    if (database !== connection) return;
+    download(archive,hab ? 'Dossier_Habilitation_PROGRES.zip' : 'Dossier_CUN55_PROGRES.zip');
+    announce('ZIP prêt. Extrayez-le, puis déposez les pièces dans les rubriques correspondantes sur PROGRÈS.');
+  } catch (error) {
+    if (database === connection) announce(humanError(error),true);
+  } finally { button.disabled = false; }
+}
 async function backup() {
   el('backup').disabled = true;
   try {
@@ -1052,6 +1207,7 @@ el('activityForm').onsubmit = async event => {
   finally { saving = el('save').disabled = false; }
 };
 el('backup').onclick = use(backup);
+el('exportZip').onclick = use(exportZip);
 el('restore').onclick = () => el('restoreFile').click();
 el('restoreFile').onchange = use(restore);
 el('csv').onclick = exportCsv;
@@ -1209,7 +1365,7 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <p id="setupMessage" role="status" aria-live="polite"></p>
 </section>
 <div id="privateApp" hidden>
-<section class="hero"><div><p class="eyebrow" id="trackTitle"></p><h1 data-t="Dossier de candidature">Dossier de candidature</h1><p class="lead" data-t="Rassemblez vos justificatifs et suivez vos points avant le dépôt.">Rassemblez vos justificatifs et suivez vos points avant le dépôt.</p></div><div class="hero-actions"><button type="button" id="backup" data-t="Sauvegarder le dossier">Sauvegarder le dossier</button><button type="button" id="restore" data-t="Importer">Importer</button><button type="button" id="refreshDossier" data-t="Recharger">Recharger</button><button type="button" id="logout" data-t="Se déconnecter">Se déconnecter</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div></section>
+<section class="hero"><div><p class="eyebrow" id="trackTitle"></p><h1 data-t="Dossier de candidature">Dossier de candidature</h1><p class="lead" data-t="Rassemblez vos justificatifs et suivez vos points avant le dépôt.">Rassemblez vos justificatifs et suivez vos points avant le dépôt.</p></div><div class="hero-actions"><button type="button" id="backup" data-t="Sauvegarder le dossier">Sauvegarder le dossier</button><button type="button" id="exportZip" data-t="Exporter le dossier ZIP">Exporter le dossier ZIP</button><button type="button" id="restore" data-t="Importer">Importer</button><button type="button" id="refreshDossier" data-t="Recharger">Recharger</button><button type="button" id="logout" data-t="Se déconnecter">Se déconnecter</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div></section>
 <div id="alert" role="status" aria-live="polite"></div>
 <section class="scores" id="scores" aria-label="Synthèse du barème"></section>
 <nav class="tabs" aria-label="Sections du dossier"><button data-view="all" class="active" data-t="Tout le dossier">Tout le dossier</button><button data-view="ped" data-t="Pédagogie">Pédagogie</button><button data-view="res" data-t="Recherche">Recherche</button><button data-view="adm" data-t="Pièces administratives">Pièces administratives</button><button data-view="grid" data-t="Barème">Barème</button></nav>
