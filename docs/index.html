@@ -227,15 +227,13 @@ class CloudDossier {
     }
   }
 
-  static async startGoogle(kind, domain) {
-    if (!config.googleEnabled || !['professor','habilitation'].includes(kind) || !['st','shs'].includes(domain)) {
-      throw new Error('Recommence la connexion Google.');
-    }
+  static async startGoogle() {
+    if (!config.googleEnabled) throw new Error('Recommence la connexion Google.');
     const random = crypto.getRandomValues(new Uint8Array(32));
     const base64url = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
     const verifier = base64url(random);
     const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
-    const pending = {verifier,kind,domain,created:Date.now()};
+    const pending = {verifier,created:Date.now()};
     sessionStorage.setItem('cun55-google-pkce',JSON.stringify(pending));
     const redirect = new URL('.',location.href);
     const endpoint = new URL('/auth/v1/authorize',config.url);
@@ -248,15 +246,12 @@ class CloudDossier {
     const raw = sessionStorage.getItem(key);
     sessionStorage.removeItem(key);
     const pending = JSON.parse(raw || 'null');
-    if (!pending || !pending.verifier || Date.now() - pending.created > 600_000 ||
-        !['professor','habilitation'].includes(pending.kind) ||
-        (pending.domain !== undefined && !['st','shs'].includes(pending.domain))) throw new Error('Recommence la connexion Google.');
+    if (!pending?.verifier || Date.now() - pending.created > 600_000) throw new Error('Recommence la connexion Google.');
     const response = await this.#api('/auth/v1/token?grant_type=pkce',{
       method:'POST',headers:this.#json,body:JSON.stringify({auth_code:code,code_verifier:pending.verifier}),
     });
     this.#acceptSession(await response.json());
     await this.#checkAccess();
-    return {kind:pending.kind,domain:pending.domain ?? 'st'};
   }
 
   async signOut() {
@@ -412,7 +407,9 @@ const translations = [
 ['Grille officielle du MESRS','Official MESRS assessment grid','شبكة التقييم الرسمية للوزارة'],
 ['Langue','Language','اللغة'],
 ['Accéder à mon dossier','Access my application','الدخول إلى ملفي'],
-['Choisissez le type de dossier et le domaine avant de vous inscrire.','Choose an application type and field before registering.','اختر نوع الملف والمجال قبل التسجيل.'],
+['Configurer mon dossier','Set up my application','إعداد ملفي'],
+['Enregistrer et ouvrir mon dossier','Save and open my application','حفظ الملف وفتحه'],
+['Choisissez le type de dossier et le domaine.','Choose an application type and assessment field.','اختر نوع الملف ومجال التقييم.'],
 ['Choisir un domaine','Choose a field','اختر مجالًا'],
 ['Type de dossier','Application type','نوع الملف'],
 ['Choisir un dossier','Choose an application','اختر ملفًا'],
@@ -583,7 +580,10 @@ function localize() {
   el('query').setAttribute('aria-label',el('query').placeholder);
   el('cancelTop').setAttribute('aria-label',t('Fermer'));
   el('googleStatus').textContent = config.googleEnabled ? '' : t('La connexion Google sera disponible après son activation.');
-  if (!configured()) el('loginIntro').textContent = t('La connexion au dossier sera disponible après la configuration de Supabase.');
+  if (!configured()) {
+    el('loginIntro').hidden = false;
+    el('loginIntro').textContent = t('La connexion au dossier sera disponible après la configuration de Supabase.');
+  }
 }
 function ruleDetails(rule) {
   if (rule.kind === 'article') {
@@ -975,7 +975,11 @@ function lock(message = '') {
   draftFiles = [];
   editingId = null;
   el('editor').close();
+  database = undefined;
   el('privateApp').hidden = true;
+  el('setupPanel').hidden = true;
+  el('setupForm').reset();
+  el('setupMessage').textContent = '';
   el('loginPanel').hidden = false;
   el('loginMessage').textContent = t(message);
 }
@@ -997,13 +1001,14 @@ el('loginForm').onsubmit = async event => {
   } finally { el('loginButton').disabled = false; }
 };
 
-el('logout').onclick = use(async () => {
-  if (committing) throw new Error('Attends la fin de l’enregistrement.');
+async function signOut() {
+  if (committing) return;
   const connection = database;
-  database = undefined;
   lock('Déconnexion effectuée.');
-  await connection.signOut().catch(() => {});
-});
+  await connection?.signOut().catch(() => {});
+}
+el('logout').onclick = signOut;
+el('setupLogout').onclick = signOut;
 el('refreshDossier').onclick = use(async () => {
   if (committing) throw new Error('Attends la fin de l’enregistrement.');
   committing = true;
@@ -1013,23 +1018,49 @@ el('refreshDossier').onclick = use(async () => {
     announce('Dossier rechargé.');
   } finally { committing = false; }
 });
-async function openDossier(connection, registration) {
-  const saved = await connection.read();
-  state = saved || emptyState();
-  if (!saved && registration) {
-    state.settings = {...state.settings,...registration};
-    state = await connection.save(state);
-  }
-  database = connection;
-  el('loginPanel').hidden = true;
+function showDossier(saved) {
+  state = saved;
   render();
+  el('setupPanel').hidden = true;
   el('privateApp').hidden = false;
 }
+async function openDossier(connection) {
+  const saved = await connection.read();
+  database = connection;
+  el('loginPanel').hidden = true;
+  if (saved) showDossier(saved);
+  else {
+    el('setupPanel').hidden = false;
+    el('kind').focus();
+  }
+}
+el('setupForm').onsubmit = async event => {
+  event.preventDefault();
+  if (committing || !database || el('setupPanel').hidden) return;
+  const kind = value('kind');
+  const domain = value('signupDomain');
+  if (!['professor','habilitation'].includes(kind) || !['st','shs'].includes(domain)) {
+    el('setupMessage').textContent = t('Choisissez le type de dossier et le domaine.');
+    return;
+  }
+  committing = el('setupSave').disabled = el('setupLogout').disabled = true;
+  el('setupMessage').textContent = '';
+  try {
+    const saved = await database.read();
+    const next = emptyState();
+    next.settings = {...next.settings,kind,domain};
+    showDossier(saved || await database.save(next));
+  } catch (error) {
+    el('setupMessage').textContent = t(humanError(error));
+  } finally {
+    committing = el('setupSave').disabled = el('setupLogout').disabled = false;
+  }
+};
 el('loginForm').hidden = !configured();
 el('googleButton').disabled = !configured() || !config.googleEnabled;
 el('googleForm').onsubmit = async event => {
   event.preventDefault();
-  try { await CloudDossier.startGoogle(value('kind'),value('signupDomain')); }
+  try { await CloudDossier.startGoogle(); }
   catch (error) { el('loginMessage').textContent = t(humanError(error)); }
 };
 localize();
@@ -1040,8 +1071,16 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
   if (config.googleEnabled && code && !oauthQuery.has('error')) {
     const connection = new CloudDossier();
     el('loginMessage').textContent = t('Connexion en cours…');
-    try { await openDossier(connection,await connection.finishGoogle(code)); }
-    catch (error) { await connection.signOut().catch(() => {}); lock(t(humanError(error))); }
+    el('googleButton').disabled = el('loginButton').disabled = true;
+    try {
+      await connection.finishGoogle(code);
+      await openDossier(connection);
+    } catch (error) {
+      await connection.signOut().catch(() => {});
+      lock(humanError(error));
+    } finally {
+      el('googleButton').disabled = el('loginButton').disabled = false;
+    }
   } else { lock(t('Recommence la connexion Google.')); }
 }
 
@@ -1052,10 +1091,8 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <main class="wrap">
 <section id="loginPanel" class="panel login-panel">
 <h1 data-t="Accéder à mon dossier">Accéder à mon dossier</h1>
-<p id="loginIntro" data-t="Choisissez le type de dossier et le domaine avant de vous inscrire.">Choisissez le type de dossier et le domaine avant de vous inscrire.</p>
+<p id="loginIntro" hidden></p>
 <form id="googleForm">
-<label><span data-t="Type de dossier">Type de dossier</span><select id="kind" required><option value="" data-t="Choisir un dossier">Choisir un dossier</option><option value="professor" data-t="Professeur · CUN 55">Professeur · CUN 55</option><option value="habilitation" data-t="Habilitation · Enseignant-chercheur">Habilitation · Enseignant-chercheur</option></select></label>
-<label><span data-t="Domaine d’évaluation">Domaine d’évaluation</span><select id="signupDomain" required><option value="" data-t="Choisir un domaine">Choisir un domaine</option><option value="shs" data-t="Sciences humaines et sociales">Sciences humaines et sociales</option><option value="st" data-t="Sciences et technologies">Sciences et technologies</option></select></label>
 <button type="submit" class="primary" id="googleButton" data-t="Continuer avec Google">Continuer avec Google</button>
 <p id="googleStatus"></p>
 </form>
@@ -1065,6 +1102,16 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <button class="primary" id="loginButton" type="submit" data-t="Se connecter">Se connecter</button>
 </form>
 <p id="loginMessage" role="status" aria-live="polite"></p>
+</section>
+<section id="setupPanel" class="panel login-panel" hidden>
+<h1 data-t="Configurer mon dossier">Configurer mon dossier</h1>
+<form id="setupForm">
+<label><span data-t="Type de dossier">Type de dossier</span><select id="kind" required><option value="" data-t="Choisir un dossier">Choisir un dossier</option><option value="professor" data-t="Professeur · CUN 55">Professeur · CUN 55</option><option value="habilitation" data-t="Habilitation · Enseignant-chercheur">Habilitation · Enseignant-chercheur</option></select></label>
+<label><span data-t="Domaine d’évaluation">Domaine d’évaluation</span><select id="signupDomain" required><option value="" data-t="Choisir un domaine">Choisir un domaine</option><option value="shs" data-t="Sciences humaines et sociales">Sciences humaines et sociales</option><option value="st" data-t="Sciences et technologies">Sciences et technologies</option></select></label>
+<button type="submit" class="primary" id="setupSave" data-t="Enregistrer et ouvrir mon dossier">Enregistrer et ouvrir mon dossier</button>
+<button type="button" id="setupLogout" data-t="Se déconnecter">Se déconnecter</button>
+</form>
+<p id="setupMessage" role="status" aria-live="polite"></p>
 </section>
 <div id="privateApp" hidden>
 <section class="hero"><div><p class="eyebrow" id="trackTitle"></p><h1 data-t="Dossier de candidature">Dossier de candidature</h1><p class="lead" data-t="Rassemblez vos justificatifs et suivez vos points avant le dépôt.">Rassemblez vos justificatifs et suivez vos points avant le dépôt.</p></div><div class="hero-actions"><button type="button" id="backup" data-t="Sauvegarder le dossier">Sauvegarder le dossier</button><button type="button" id="restore" data-t="Importer">Importer</button><button type="button" id="refreshDossier" data-t="Recharger">Recharger</button><button type="button" id="logout" data-t="Se déconnecter">Se déconnecter</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div></section>
