@@ -16,6 +16,11 @@
 label:has(> :required) > span:first-child::after{content:' *' / '';color:#a1272b}
 #seniorityForm label.check{margin-bottom:.25rem}
 #seniorityMessage:empty{display:none}
+.scan-tips{margin:.65rem 0 .8rem;color:var(--muted)}
+.scan-tips summary{cursor:pointer;color:var(--teal);font-weight:650;padding:.2rem 0}
+.scan-tips summary:focus-visible{outline:2px solid #128e80;outline-offset:3px}
+.scan-tips p{margin:.45rem 0}.scan-tips ul{margin:.45rem 0 0;padding-inline-start:1.3rem}
+.scan-tips li+li{margin-top:.4rem}.scan-tips code{overflow-wrap:anywhere}
 </style>
 <script type="module">
 // These two values are public. Never place a secret/service_role key here.
@@ -487,6 +492,15 @@ const translations = [
 ['Rubrique','Section','القسم'],['Critère','Criterion','المعيار'],['Intitulé','Title','العنوان'],['Notes','Notes','ملاحظات'],
 ['Inclure dans l’estimation','Include in estimate','احتساب في التقييم'],['Justificatifs','Supporting documents','الوثائق الثبوتية'],
 ['PDF, Word, images ou autres fichiers.','PDF, Word, images or other files.','ملفات PDF أو Word أو صور أو ملفات أخرى.'],
+["Conseils de scan et de préparation","Scanning and file preparation tips","نصائح للمسح الضوئي وإعداد الملفات"],
+["Préférez un PDF par justificatif. Visez moins de 5 Mo par fichier quand c’est possible. Le maximum est de 50 Mo par fichier.","Use one PDF per supporting document. Aim for less than 5 MB per file when possible. The maximum is 50 MB per file.","يُفضّل حفظ كل وثيقة ثبوتية في ملف PDF واحد. حاول أن يكون حجم الملف أقل من 5 ميغابايت عند الإمكان. الحد الأقصى 50 ميغابايت لكل ملف."],
+["Scannez à 200 ppp en niveaux de gris si le texte est net. Passez à 300 ppp si le texte est petit ou pâle, et utilisez la couleur si elle aide à lire un cachet ou une signature.","Scan at 200 dpi in grayscale if the text is clear. Use 300 dpi for small or faint text, and use color if it helps make a stamp or signature legible.","امسح بدقة 200 نقطة في البوصة بتدرّج الرمادي إذا كان النص واضحًا. استخدم 300 نقطة في البوصة للنص الصغير أو الباهت، واستخدم الألوان إذا ساعدت على قراءة الختم أو التوقيع."],
+["Pour un article ou un document déjà numérique, joignez le PDF d’origine pour conserver le texte recherchable.","For an article or another digital document, attach the original PDF to preserve searchable text.","إذا كان المقال أو المستند متوفرًا بصيغة رقمية، أرفق ملف PDF الأصلي حتى يبقى النص قابلًا للبحث."],
+["Regroupez les pages d’une même pièce. Vérifiez leur ordre, leur orientation et la lisibilité des dates, signatures et cachets. Scannez le verso s’il contient une mention utile.","Keep the pages of each document together. Check page order and orientation and make sure dates, signatures and stamps are legible. Scan the reverse side if it contains relevant information.","اجمع صفحات الوثيقة الواحدة. تحقّق من ترتيبها واتجاهها ومن وضوح التواريخ والتوقيعات والأختام. امسح الوجه الخلفي إذا كان يتضمّن معلومات لازمة."],
+["Donnez un nom clair à chaque fichier, avec le type de pièce et la date. Exemples","Use a clear filename that includes the document type and date. Examples","سمِّ كل ملف باسم واضح يتضمّن نوع الوثيقة وتاريخها. أمثلة"],
+["Compressez les gros PDF sur votre ordinateur, surtout les pièces personnelles, puis vérifiez à nouveau la lisibilité.","Compress large PDFs on your computer, especially personal documents, and then check that they are still legible.","اضغط ملفات PDF الكبيرة على حاسوبك، خصوصًا الوثائق الشخصية، ثم تحقّق مجددًا من وضوحها."],
+["Joignez chaque pièce à l’activité correspondante. Utilisez le filtre « Sans justificatif » pour repérer les pièces manquantes.","Attach each document to the relevant activity. Use the “No supporting document” filter to spot missing files.","أرفق كل وثيقة بالنشاط المعني. استخدم عامل التصفية «دون وثيقة ثبوتية» لمعرفة الوثائق الناقصة."],
+["Gardez les PDF originaux. Après des ajouts importants, exportez une sauvegarde JSON et conservez-la dans un espace privé. Elle contient les pièces jointes.","Keep the original PDFs. After major additions, export a JSON backup and store it somewhere private. It includes the attachments.","احتفظ بملفات PDF الأصلية. بعد إضافة وثائق مهمّة، صدّر نسخة احتياطية بصيغة JSON واحفظها في مكان خاص. تتضمّن النسخة المرفقات."],
 ['Annuler','Cancel','إلغاء'],['Enregistrer','Save','حفظ'],['Fermer','Close','إغلاق'],['Retirer','Remove','إزالة'],
 ['Année de début (ex. 2025 pour 2025/2026)','Starting year (e.g. 2025 for 2025/2026)','سنة البداية (مثل 2025 للسنة 2025/2026)'],
 ['Semestre','Semester','السداسي'],['S1 — impair','S1 — odd','السداسي الأول'],['S2 — pair','S2 — even','السداسي الثاني'],
@@ -1214,6 +1228,19 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <label><span data-t="Notes">Notes</span><textarea id="notes" rows="2" maxlength="2000" ></textarea></label>
 <label class="check" id="statusWrap"><input type="checkbox" id="counted" checked> <span data-t="Inclure dans l’estimation">Inclure dans l’estimation</span></label>
 <label class="file-pick"><span data-t="Justificatifs">Justificatifs</span><input type="file" id="files" multiple><small data-t="PDF, Word, images ou autres fichiers.">PDF, Word, images ou autres fichiers.</small></label>
+<details id="scanTips" class="scan-tips small">
+<summary data-t="Conseils de scan et de préparation">Conseils de scan et de préparation</summary>
+<p data-t="Préférez un PDF par justificatif. Visez moins de 5 Mo par fichier quand c’est possible. Le maximum est de 50 Mo par fichier.">Préférez un PDF par justificatif. Visez moins de 5 Mo par fichier quand c’est possible. Le maximum est de 50 Mo par fichier.</p>
+<ul>
+<li data-t="Scannez à 200 ppp en niveaux de gris si le texte est net. Passez à 300 ppp si le texte est petit ou pâle, et utilisez la couleur si elle aide à lire un cachet ou une signature.">Scannez à 200 ppp en niveaux de gris si le texte est net. Passez à 300 ppp si le texte est petit ou pâle, et utilisez la couleur si elle aide à lire un cachet ou une signature.</li>
+<li data-t="Pour un article ou un document déjà numérique, joignez le PDF d’origine pour conserver le texte recherchable.">Pour un article ou un document déjà numérique, joignez le PDF d’origine pour conserver le texte recherchable.</li>
+<li data-t="Regroupez les pages d’une même pièce. Vérifiez leur ordre, leur orientation et la lisibilité des dates, signatures et cachets. Scannez le verso s’il contient une mention utile.">Regroupez les pages d’une même pièce. Vérifiez leur ordre, leur orientation et la lisibilité des dates, signatures et cachets. Scannez le verso s’il contient une mention utile.</li>
+<li><span data-t="Donnez un nom clair à chaque fichier, avec le type de pièce et la date. Exemples">Donnez un nom clair à chaque fichier, avec le type de pièce et la date. Exemples</span><br><code dir="ltr">Arrete_promotion_MCA_2022-12-31.pdf</code><br><code dir="ltr">Attestation_cours_2025-2026.pdf</code><br><code dir="ltr">PV_soutenance_Nom_2026.pdf</code></li>
+<li data-t="Compressez les gros PDF sur votre ordinateur, surtout les pièces personnelles, puis vérifiez à nouveau la lisibilité.">Compressez les gros PDF sur votre ordinateur, surtout les pièces personnelles, puis vérifiez à nouveau la lisibilité.</li>
+<li data-t="Joignez chaque pièce à l’activité correspondante. Utilisez le filtre « Sans justificatif » pour repérer les pièces manquantes.">Joignez chaque pièce à l’activité correspondante. Utilisez le filtre « Sans justificatif » pour repérer les pièces manquantes.</li>
+<li data-t="Gardez les PDF originaux. Après des ajouts importants, exportez une sauvegarde JSON et conservez-la dans un espace privé. Elle contient les pièces jointes.">Gardez les PDF originaux. Après des ajouts importants, exportez une sauvegarde JSON et conservez-la dans un espace privé. Elle contient les pièces jointes.</li>
+</ul>
+</details>
 <div id="fileList"></div><div id="formError" role="alert" class="error"></div>
 <div class="modal-actions"><button type="button" id="cancel" data-t="Annuler">Annuler</button><button class="primary" type="submit" id="save" data-t="Enregistrer">Enregistrer</button></div></form></dialog>
 </body></html>
