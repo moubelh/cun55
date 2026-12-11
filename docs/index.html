@@ -142,9 +142,16 @@ function estimate(records, settings) {
     const score = allowed + bonus;
     totals[entry.group] += score;
     details[record.id] = {score, reason:allowed < base ? 'Plafond appliqué sur la base' : '', base:allowed, bonus};
-    if (entry.kind === 'thesis') supervision.thesis++;
-    if (entry.kind === 'magister') supervision.magister++;
-    if (entry.kind === 'master' && record.master === 'master') supervision.master++;
+  }
+  // Minimum supervision check: every listed supervision counts, even one left out of the points estimate; duplicates once.
+  const supervisedIds = new Set();
+  for (const record of records) {
+    const entry = byId[record.type];
+    if (!entry || !['thesis','magister','master'].includes(entry.kind) || (entry.kind === 'master' && record.master !== 'master')) continue;
+    const key = entry.kind + ':' + (identifier(record.ref) || normalize(record.title));
+    if (supervisedIds.has(key)) continue;
+    supervisedIds.add(key);
+    supervision[entry.kind]++;
   }
   const major = papers.filter(p => p.position !== 'other' || p.principal);
   const count = rank => major.filter(p => p.rank === rank).length;
@@ -466,7 +473,7 @@ const translations = [
 ['Sciences et technologies','Science and technology','العلوم والتكنولوجيا'],
 ['Sciences humaines et sociales','Humanities and social sciences','العلوم الإنسانية والاجتماعية'],
 ['Date d’effet de la promotion MCA','MCA promotion effective date','تاريخ سريان الترقية إلى رتبة أستاذ محاضر قسم «أ»'],
-['Enfant de moudjahid','Child of a moudjahid','ابن أو ابنة مجاهد'],
+
 ['Non renseigné','Unspecified','غير محدد'],
 ['Oui','Yes','نعم'],
 ['Non','No','لا'],
@@ -620,7 +627,7 @@ const translations = [
 ['Choisir un établissement','Choose an institution','اختر مؤسسة'],['Autre (saisir le nom)','Other (type the name)','أخرى (اكتب الاسم)'],
 ['Nom de l’établissement','Institution name','اسم المؤسسة'],
 ['Données personnelles','Personal details','البيانات الشخصية'],['Données personnelles enregistrées.','Personal details saved.','تم حفظ البيانات الشخصية.'],
-['Date d’effet, enfant de moudjahid et ancienneté Sud : onglet Données personnelles.','Promotion date, moudjahid child and South seniority: Personal details tab.','تاريخ سريان الترقية وابن مجاهد والأقدمية في الجنوب: تبويب البيانات الشخصية.'],
+['Date d’effet et ancienneté Sud : onglet Données personnelles.','Promotion date and South seniority: Personal details tab.','تاريخ سريان الترقية والأقدمية في الجنوب: تبويب البيانات الشخصية.'],
 ['Ces informations remplissent l’en-tête du rapport CUN 55.','These details fill the header of the CUN 55 report.','تُستعمل هذه المعلومات لملء رأس تقرير الدورة 55.']
 ];
 const dictionary = new Map(translations.map(([fr,en,ar])=>[fr,{en,ar}]));
@@ -865,7 +872,6 @@ function render() {
   if (displayedSenioritySettings !== state.settings) {
     displayedSenioritySettings = state.settings;
     el('promotionDate').value = state.settings.promotionDate ?? '';
-    el('moudjahidChild').value = state.settings.moudjahidChild ?? '';
     el('southernSeniority').checked = state.settings.southernSeniority === true;
     for (const name of reportIdentity) el(name).value = state.settings[name] ?? '';
     syncInstitution();
@@ -1538,14 +1544,15 @@ el('service').onchange = use(async () => {
 el('personalForm').onsubmit = async event => {
   event.preventDefault();
   if (!database || committing) return;
-  const seniority = isHab() ? {} : {promotionDate:value('promotionDate'),moudjahidChild:value('moudjahidChild'),southernSeniority:checked('southernSeniority')};
+  const seniority = isHab() ? {} : {promotionDate:value('promotionDate'),southernSeniority:checked('southernSeniority')};
   if (seniority.promotionDate && !validPromotionDate(seniority.promotionDate)) {
     el('personalMessage').textContent = t('Date de promotion à renseigner');
     return;
   }
   el('savePersonal').disabled = true;
   try {
-    await commit({...state,settings:{...state.settings,...seniority,...Object.fromEntries(reportIdentity.map(name => [name,value(name)]))}});
+    const {moudjahidChild,...settings} = state.settings; // field removed: drop old values on save
+    await commit({...state,settings:{...settings,...seniority,...Object.fromEntries(reportIdentity.map(name => [name,value(name)]))}});
     el('personalMessage').textContent = t('Données personnelles enregistrées.');
   } catch (error) {
     el('personalMessage').textContent = t(humanError(error));
@@ -1799,7 +1806,7 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <label for="specialty"><span data-t="Spécialité">Spécialité</span><input id="specialty" maxlength="200"></label>
 <div id="seniorityFields">
 <label for="promotionDate"><span data-t="Date d’effet de la promotion MCA">Date d’effet de la promotion MCA</span><input id="promotionDate" type="date"></label>
-<label for="moudjahidChild"><span data-t="Enfant de moudjahid">Enfant de moudjahid</span><select id="moudjahidChild"><option value="" data-t="Non renseigné">Non renseigné</option><option value="yes" data-t="Oui">Oui</option><option value="no" data-t="Non">Non</option></select></label>
+
 <label class="check"><input id="southernSeniority" type="checkbox" aria-describedby="southernNote"> <span data-t="Ancienneté Sud (4 ans)">Ancienneté Sud (4 ans)</span></label>
 <p id="southernNote" class="small" data-t="Si votre administration le confirme.">Si votre administration le confirme.</p>
 </div>
@@ -1809,7 +1816,7 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <aside>
 <section class="panel side"><h2 data-t="Recevabilité">Recevabilité</h2>
 <div id="habilitationService" hidden><label class="check"><input type="checkbox" id="service"> <span data-t="Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.">Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.</span></label></div>
-<p id="eligibilityNote" class="small" data-t="Date d’effet, enfant de moudjahid et ancienneté Sud : onglet Données personnelles.">Date d’effet, enfant de moudjahid et ancienneté Sud : onglet Données personnelles.</p>
+<p id="eligibilityNote" class="small" data-t="Date d’effet et ancienneté Sud : onglet Données personnelles.">Date d’effet et ancienneté Sud : onglet Données personnelles.</p>
 <div id="eligibility"></div></section>
 <section class="panel side"><h2 data-t="Documents du dossier">Documents du dossier</h2><p data-t="Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.">Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.</p><button type="button" id="csv" data-t="Exporter la synthèse CSV">Exporter la synthèse CSV</button><div id="reportBox"><button type="button" id="report" class="primary" style="margin-top:.6rem" data-t="Remplir le rapport CUN 55 (Word)">Remplir le rapport CUN 55 (Word)</button><p class="small" style="margin:.45rem 0 0" data-t="Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.">Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.</p></div><div style="margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem"><h3 data-t="Assistant IA (facultatif)">Assistant IA (facultatif)</h3><label class="check" style="margin-top:.4rem"><input type="checkbox" id="aiEnabled"><span data-t="Activer l’assistant IA">Activer l’assistant IA</span></label><p class="small" data-t="Désactivé par défaut. L’application n’envoie rien à une IA : vous copiez vous-même le texte vers l’outil de votre choix (Claude, ChatGPT…). Votre nom n’y figure pas.">Désactivé par défaut. L’application n’envoie rien à une IA : vous copiez vous-même le texte vers l’outil de votre choix (Claude, ChatGPT…). Votre nom n’y figure pas.</p><button type="button" id="aiOpen" hidden style="margin-top:.5rem" data-t="Ouvrir l’assistant IA">Ouvrir l’assistant IA</button></div></section>
 </aside></div>
