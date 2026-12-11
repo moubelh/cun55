@@ -17,6 +17,7 @@ label:has(> :required) > span:first-child::after{content:' *' / '';color:#a1272b
 #seniorityForm label.check{margin-bottom:.25rem}
 #seniorityMessage:empty{display:none}
 #formError{white-space:pre-line}
+#aiDialog{width:min(780px,calc(100% - 22px))}#aiDialog textarea{font:12px/1.4 ui-monospace,Consolas,monospace}#aiDialog h3{margin:.9rem 0 .4rem}.ai-item{border-top:1px solid var(--line);padding:.5rem 0}.ai-item small{display:block;color:var(--muted);margin-inline-start:1.6rem}#aiAdvice li+li{margin-top:.3rem}
 .scan-tips{margin:.65rem 0 .8rem;color:var(--muted)}
 .scan-tips summary{cursor:pointer;color:var(--teal);font-weight:650;padding:.2rem 0}
 .scan-tips summary:focus-visible{outline:2px solid #128e80;outline-offset:3px}
@@ -597,7 +598,24 @@ const translations = [
 ['Préparation du rapport…','Preparing the report…','جارٍ إعداد التقرير…'],
 ['Rapport prêt. Relisez-le et complétez les colonnes vides dans Word.','Report ready. Review it and complete the empty columns in Word.','التقرير جاهز. راجعه وأكمل الخانات الفارغة في Word.'],
 ['Modèle de rapport introuvable ou invalide.','Report template missing or invalid.','نموذج التقرير غير موجود أو غير صالح.'],
-['Anglais','English','الإنجليزية'],['co-encadrement','co-supervision','إشراف مشترك']
+['Anglais','English','الإنجليزية'],['co-encadrement','co-supervision','إشراف مشترك'],
+['Assistant IA (facultatif)','AI assistant (optional)','المساعد الذكي (اختياري)'],
+['Activer l’assistant IA','Turn on the AI assistant','تفعيل المساعد الذكي'],
+['Désactivé par défaut. L’application n’envoie rien à une IA : vous copiez vous-même le texte vers l’outil de votre choix (Claude, ChatGPT…). Votre nom n’y figure pas.','Off by default. The app sends nothing to any AI: you copy the text yourself into the tool of your choice (Claude, ChatGPT…). Your name is not included.','معطّل افتراضيًا. لا يرسل التطبيق أي شيء إلى ذكاء اصطناعي: أنت من ينسخ النص إلى الأداة التي تختارها (Claude، ChatGPT…). لا يتضمن النص اسمك.'],
+['Ouvrir l’assistant IA','Open the AI assistant','فتح المساعد الذكي'],
+['Assistant IA','AI assistant','المساعد الذكي'],
+['1. Copiez ce texte et collez-le dans l’IA de votre choix. Vous pouvez y joindre vos justificatifs PDF.','1. Copy this text and paste it into the AI of your choice. You can attach your supporting PDFs there.','1. انسخ هذا النص والصقه في أداة الذكاء الاصطناعي التي تختارها. يمكنك إرفاق وثائقك بصيغة PDF هناك.'],
+['Copier le texte','Copy text','نسخ النص'],['Texte copié.','Text copied.','تم نسخ النص.'],
+['2. Collez ici la réponse de l’IA.','2. Paste the AI’s answer here.','2. الصق هنا رد الذكاء الاصطناعي.'],
+['Analyser la réponse','Check the answer','تحليل الرد'],
+['Cochez les suggestions à appliquer. Rien n’est enregistré sans votre accord.','Tick the suggestions to apply. Nothing is saved without your consent.','حدّد الاقتراحات التي تريد تطبيقها. لا يُحفظ أي شيء دون موافقتك.'],
+['Appliquer la sélection','Apply selected','تطبيق المحدّد'],['Conseils de l’IA','AI advice','نصائح الذكاء الاصطناعي'],
+['Ajouter','Add','إضافة'],['Modifier','Edit','تعديل'],['Aucune suggestion valide.','No valid suggestion.','لا توجد اقتراحات صالحة.'],
+['suggestion(s) ignorée(s) : format invalide ou critère inconnu.','suggestion(s) skipped: invalid format or unknown criterion.','اقتراح(ات) تم تجاهلها: صيغة غير صالحة أو معيار غير معروف.'],
+['suggestion(s) appliquée(s).','suggestion(s) applied.','اقتراح(ات) تم تطبيقها.'],
+['Réponse de l’IA illisible : aucun objet JSON valide trouvé.','Unreadable AI answer: no valid JSON object found.','رد غير مقروء: لم يُعثر على كائن JSON صالح.'],
+['Proposé par l’IA — à vérifier.','Proposed by AI — check it.','اقترحه الذكاء الاصطناعي — يرجى التحقق.'],
+['Cochez au moins une suggestion.','Tick at least one suggestion.','حدّد اقتراحًا واحدًا على الأقل.']
 ];
 const dictionary = new Map(translations.map(([fr,en,ar])=>[fr,{en,ar}]));
 const locales = ['fr','en','ar'];
@@ -808,6 +826,8 @@ function render() {
   el('habilitationService').hidden = !hab;
   el('seniorityForm').hidden = hab;
   el('reportBox').hidden = hab;
+  el('aiEnabled').checked = aiEnabled();
+  el('aiOpen').hidden = !aiEnabled();
   el('service').checked = state.settings.service;
   if (displayedSenioritySettings !== state.settings) {
     displayedSenioritySettings = state.settings;
@@ -1286,6 +1306,130 @@ async function exportReport() {
     announce('Rapport prêt. Relisez-le et complétez les colonnes vides dans Word.');
   } finally { button.disabled = false; }
 }
+// Optional AI assistant: copy a prompt to any AI chat, paste its JSON answer, accept suggestions one by one.
+const aiPreference = 'cun55-ai';
+const aiEnabled = () => { try { return localStorage.getItem(aiPreference) === 'on'; } catch { return false; } };
+let aiItems = [];
+function aiPrompt() {
+  const rules = activeRules();
+  const result = assess();
+  const hab = isHab();
+  const criteria = Object.values(rules).filter(rule => rule.group !== 'adm').map(rule => ({
+    type:rule.id,section:rule.group === 'ped' ? 'teaching' : 'research',name:rule.name,points:ruleDetails(rule),
+    period:rule.period === 'sem' ? 'per semester' : rule.period === 'year' ? 'per year' : 'none',
+  }));
+  const records = state.records.filter(record => rules[record.type]).map(record => ({
+    id:record.id,type:record.type,title:record.title,period:record.period,rank:record.rank,position:record.position,
+    journal:record.journal,issue:record.issue,ref:record.ref,patent:record.patent,notes:record.notes,
+    counted:record.counted,files:record.files.map(file => file.name),points:result.details[record.id]?.score ?? 0,
+  }));
+  const summary = {
+    track:hab ? 'Habilitation universitaire' : 'Promotion to Professor, CUN session 55',
+    field:state.settings.domain === 'shs' ? 'Humanities and social sciences' : 'Science and technology',
+    mcaPromotionDate:hab ? undefined : state.settings.promotionDate || 'not given',
+    teachingPoints:result.totals.ped,researchPoints:result.totals.res,
+    thresholds:hab ? 'none' : {teaching:80,research:result.researchThreshold},
+    publicationRequirementMet:result.publication,supervisionRequirementMet:hab ? undefined : result.supervised,
+  };
+  const language = {fr:'French',en:'English',ar:'Arabic'}[locale];
+  return [
+    'You help an Algerian university teacher prepare their ' + summary.track + ' application (official MESRS grid). Their dossier is below as JSON.',
+    '',
+    'Tasks:',
+    '1. If documents (PDF, images) are attached in this conversation, extract the activities they prove.',
+    '2. Find gaps and inconsistencies: activities dated before the MCA promotion date, likely duplicates, entries without supporting files, rank C papers without a journal, criteria where points are still available.',
+    '3. Give short, concrete advice to reach the thresholds.',
+    '',
+    'Rules: never invent facts; use only the dossier and the attached documents. When unsure, say so in "reason". Do not compute official scores: the application does that.',
+    '',
+    'Answer with ONE JSON object and nothing else, in this shape:',
+    '{"suggestions":[{"action":"add","type":"<criterion type>","title":"...","period":"2024/2025 S1","rank":"","position":"","journal":"","issue":"","ref":"","patent":"","notes":"","reason":"..."},{"action":"update","id":"<existing id>","changes":{"journal":"..."},"reason":"..."}],"advice":["..."]}',
+    'Field rules: "type" is one of the criteria types below. "period" is "YYYY/YYYY S1" or "YYYY/YYYY S2" for per-semester criteria, "YYYY/YYYY" for per-year criteria, "" otherwise. For type "article": rank A+, A, B or C and position first, second or other. For type "patent": patent used, pct or inapi. "ref" is a DOI or patent reference. "changes" may contain title, period, rank, position, journal, issue, ref, notes.',
+    'Write "reason" and "advice" in ' + language + '.',
+    '',
+    'Summary: ' + JSON.stringify(summary),
+    'Criteria: ' + JSON.stringify(criteria),
+    'Dossier: ' + JSON.stringify(records),
+  ].join('\n');
+}
+function aiRecordValid(record) {
+  const rule = activeRules()[record.type];
+  if (!rule || rule.group === 'adm' || !record.title) return false;
+  if (rule.period === 'sem' && !/^\d{4}\/\d{4} S[12]$/.test(record.period)) return false;
+  if (rule.period === 'year' && !/^\d{4}\/\d{4}$/.test(record.period)) return false;
+  if (rule.period && Number(record.period.slice(5,9)) !== Number(record.period.slice(0,4)) + 1) return false;
+  if (rule.kind === 'article' && (!Object.hasOwn(ranks,record.rank) || !['first','second','other'].includes(record.position))) return false;
+  if (rule.kind === 'patent' && !Object.hasOwn(patents,record.patent)) return false;
+  return true;
+}
+function parseAiAnswer(text) {
+  const start = text.indexOf('{'), end = text.lastIndexOf('}');
+  let data;
+  try { data = JSON.parse(text.slice(start,end + 1)); } catch { data = null; }
+  if (start < 0 || !data || typeof data !== 'object') throw new Error('Réponse de l’IA illisible : aucun objet JSON valide trouvé.');
+  const limits = {title:240,period:20,rank:2,position:10,journal:180,issue:100,ref:250,patent:10,notes:1900};
+  const clean = source => Object.fromEntries(Object.keys(limits).filter(key => typeof source?.[key] === 'string')
+    .map(key => [key,source[key].trim().slice(0,limits[key])]));
+  const items = [];
+  let skipped = 0;
+  for (const item of Array.isArray(data.suggestions) ? data.suggestions : []) {
+    const reason = typeof item?.reason === 'string' ? item.reason.slice(0,600) : '';
+    if (item?.action === 'add') {
+      const fields = clean(item);
+      const record = {id:id(),type:String(item.type || ''),title:'',notes:'',counted:true,rank:'',position:'',principal:false,
+        alpha:false,afterThesis:false,period:'',ref:'',patent:'',master:'',manual:0,journal:'',issue:'',flag:false,files:[],...fields};
+      if (activeRules()[record.type]?.kind === 'master') record.master = 'master';
+      record.notes = (record.notes ? record.notes + '\n' : '') + t('Proposé par l’IA — à vérifier.');
+      if (aiRecordValid(record)) items.push({kind:'add',record,reason}); else skipped++;
+    } else if (item?.action === 'update') {
+      const target = state.records.find(record => record.id === item.id);
+      const changes = clean(item.changes);
+      delete changes.patent;
+      const changed = Object.keys(changes).filter(key => target && changes[key] !== target[key]);
+      const record = target && {...target,...changes};
+      if (record && changed.length && aiRecordValid(record)) items.push({kind:'update',record,target,changed,reason}); else skipped++;
+    } else skipped++;
+  }
+  const advice = (Array.isArray(data.advice) ? data.advice : []).filter(line => typeof line === 'string').slice(0,20).map(line => line.slice(0,600));
+  return {items,advice,skipped};
+}
+function renderAiResults({items,advice,skipped}) {
+  aiItems = items;
+  el('aiResults').hidden = false;
+  el('aiList').innerHTML = items.length ? items.map((item,index) => {
+    const rule = activeRules()[item.record.type];
+    const head = item.kind === 'add'
+      ? '+ ' + t('Ajouter') + ' · ' + ruleName(rule) + ' · ' + item.record.title + (item.record.period ? ' · ' + item.record.period : '')
+      : '✎ ' + t('Modifier') + ' · ' + item.target.title + ' — ' + item.changed.map(key => key + ' : ' + (item.target[key] || '∅') + ' → ' + item.record[key]).join(' ; ');
+    return '<div class="ai-item"><label class="check"><input type="checkbox" data-ai="' + index + '"><span>' + html(head) +
+      '</span></label>' + (item.reason ? '<small>' + html(item.reason) + '</small>' : '') + '</div>';
+  }).join('') : '<p class="small">' + html(t('Aucune suggestion valide.')) + '</p>';
+  el('aiSkipped').textContent = skipped ? skipped + ' ' + t('suggestion(s) ignorée(s) : format invalide ou critère inconnu.') : '';
+  el('aiAdviceBox').hidden = !advice.length;
+  el('aiAdvice').innerHTML = advice.map(line => '<li>' + html(line) + '</li>').join('');
+  el('aiApply').hidden = !items.length;
+}
+async function applyAi() {
+  const chosen = [...document.querySelectorAll('[data-ai]:checked')].map(box => aiItems[Number(box.dataset.ai)]);
+  if (!chosen.length) { el('aiMessage').textContent = t('Cochez au moins une suggestion.'); return; }
+  const updates = new Map(chosen.filter(item => item.kind === 'update').map(item => [item.target.id,item.record]));
+  const added = chosen.filter(item => item.kind === 'add').map(item => item.record);
+  el('aiApply').disabled = true;
+  try {
+    await commit({...state,records:[...added,...state.records.map(record => updates.get(record.id) || record)]});
+    el('aiDialog').close();
+    announce(chosen.length + ' ' + t('suggestion(s) appliquée(s).'));
+  } catch (error) { el('aiMessage').textContent = t(humanError(error)); }
+  finally { el('aiApply').disabled = false; }
+}
+function openAi() {
+  el('aiPrompt').value = aiPrompt();
+  el('aiAnswer').value = '';
+  el('aiMessage').textContent = '';
+  el('aiResults').hidden = true;
+  aiItems = [];
+  el('aiDialog').showModal();
+}
 async function backup() {
   el('backup').disabled = true;
   try {
@@ -1430,6 +1574,23 @@ el('restore').onclick = () => el('restoreFile').click();
 el('restoreFile').onchange = use(restore);
 el('csv').onclick = exportCsv;
 el('report').onclick = use(exportReport);
+el('aiEnabled').onchange = () => {
+  try { localStorage.setItem(aiPreference,el('aiEnabled').checked ? 'on' : 'off'); } catch {}
+  el('aiOpen').hidden = !el('aiEnabled').checked;
+};
+el('aiOpen').onclick = openAi;
+el('aiCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(el('aiPrompt').value); }
+  catch { el('aiPrompt').select(); document.execCommand('copy'); }
+  el('aiMessage').textContent = t('Texte copié.');
+};
+el('aiCheck').onclick = () => {
+  el('aiMessage').textContent = '';
+  try { renderAiResults(parseAiAnswer(el('aiAnswer').value)); }
+  catch (error) { el('aiResults').hidden = true; el('aiMessage').textContent = t(humanError(error)); }
+};
+el('aiApply').onclick = applyAi;
+el('aiClose').onclick = () => el('aiDialog').close();
 
 function lock(message = '') {
   state = emptyState();
@@ -1445,6 +1606,8 @@ function lock(message = '') {
   draftFiles = [];
   editingId = null;
   el('editor').close();
+  el('aiDialog').close();
+  aiItems = [];
   database = undefined;
   el('privateApp').hidden = true;
   el('setupPanel').hidden = true;
@@ -1607,7 +1770,7 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <p id="seniorityMessage" class="small" role="status"></p>
 </form>
 <div id="eligibility"></div></section>
-<section class="panel side"><h2 data-t="Documents du dossier">Documents du dossier</h2><p data-t="Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.">Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.</p><button type="button" id="csv" data-t="Exporter la synthèse CSV">Exporter la synthèse CSV</button><div id="reportBox"><button type="button" id="report" class="primary" style="margin-top:.6rem" data-t="Remplir le rapport CUN 55 (Word)">Remplir le rapport CUN 55 (Word)</button><p class="small" style="margin:.45rem 0 0" data-t="Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.">Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.</p></div></section>
+<section class="panel side"><h2 data-t="Documents du dossier">Documents du dossier</h2><p data-t="Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.">Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.</p><button type="button" id="csv" data-t="Exporter la synthèse CSV">Exporter la synthèse CSV</button><div id="reportBox"><button type="button" id="report" class="primary" style="margin-top:.6rem" data-t="Remplir le rapport CUN 55 (Word)">Remplir le rapport CUN 55 (Word)</button><p class="small" style="margin:.45rem 0 0" data-t="Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.">Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.</p></div><div style="margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem"><h3 data-t="Assistant IA (facultatif)">Assistant IA (facultatif)</h3><label class="check" style="margin-top:.4rem"><input type="checkbox" id="aiEnabled"><span data-t="Activer l’assistant IA">Activer l’assistant IA</span></label><p class="small" data-t="Désactivé par défaut. L’application n’envoie rien à une IA : vous copiez vous-même le texte vers l’outil de votre choix (Claude, ChatGPT…). Votre nom n’y figure pas.">Désactivé par défaut. L’application n’envoie rien à une IA : vous copiez vous-même le texte vers l’outil de votre choix (Claude, ChatGPT…). Votre nom n’y figure pas.</p><button type="button" id="aiOpen" hidden style="margin-top:.5rem" data-t="Ouvrir l’assistant IA">Ouvrir l’assistant IA</button></div></section>
 </aside></div>
 <footer><span id="sessionDates"></span> · <a target="_blank" rel="noopener" href="https://progres.mesrs.dz/webgrh">PROGRES</a> · <span data-t="Vérification indicative, selon les justificatifs et la commission compétente.">Vérification indicative, selon les justificatifs et la commission compétente.</span></footer>
 </div>
@@ -1636,4 +1799,17 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 </details>
 <div id="fileList"></div><div id="formError" role="alert" class="error"></div>
 <div class="modal-actions"><button type="button" id="cancel" data-t="Annuler">Annuler</button><button class="primary" type="submit" id="save" data-t="Enregistrer">Enregistrer</button></div></form></dialog>
+<dialog id="aiDialog"><div class="modal-title"><h2 data-t="Assistant IA">Assistant IA</h2><button type="button" id="aiClose" aria-label="Fermer">×</button></div>
+<p class="small" data-t="1. Copiez ce texte et collez-le dans l’IA de votre choix. Vous pouvez y joindre vos justificatifs PDF.">1. Copiez ce texte et collez-le dans l’IA de votre choix. Vous pouvez y joindre vos justificatifs PDF.</p>
+<textarea id="aiPrompt" rows="6" readonly dir="ltr"></textarea>
+<button type="button" id="aiCopy" style="margin-top:.4rem" data-t="Copier le texte">Copier le texte</button>
+<p class="small" style="margin-top:.9rem" data-t="2. Collez ici la réponse de l’IA.">2. Collez ici la réponse de l’IA.</p>
+<textarea id="aiAnswer" rows="6" dir="ltr"></textarea>
+<button type="button" class="primary" id="aiCheck" style="margin-top:.4rem" data-t="Analyser la réponse">Analyser la réponse</button>
+<p id="aiMessage" class="small" role="status" aria-live="polite" style="margin-top:.5rem"></p>
+<div id="aiResults" hidden><p class="small" data-t="Cochez les suggestions à appliquer. Rien n’est enregistré sans votre accord.">Cochez les suggestions à appliquer. Rien n’est enregistré sans votre accord.</p>
+<div id="aiList"></div><p id="aiSkipped" class="small warn"></p>
+<div id="aiAdviceBox" hidden><h3 data-t="Conseils de l’IA">Conseils de l’IA</h3><ul id="aiAdvice" class="small"></ul></div>
+<div class="modal-actions"><button type="button" class="primary" id="aiApply" data-t="Appliquer la sélection">Appliquer la sélection</button></div></div>
+</dialog>
 </body></html>
