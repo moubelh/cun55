@@ -14,9 +14,9 @@
 .lang{display:flex;gap:.5rem;align-items:center;margin:0;color:inherit}.lang select{width:auto;padding:.32rem}.top-inner{flex-wrap:wrap}.login-panel form + form{border-top:1px solid var(--line);padding-top:1rem}.login-panel form label span{display:block}.grid-table th,.grid-table td{text-align:start}.hero-actions{align-self:start}html[dir=rtl] .identity{font-family:Tahoma,system-ui,sans-serif}html[dir=rtl] .entry small{unicode-bidi:plaintext}
 
 label:has(> :required) > span:first-child::after{content:' *' / '';color:#a1272b}
-#seniorityForm label.check{margin-bottom:.25rem}
+#seniorityFields label.check{margin-bottom:.25rem}
 .personal{max-width:36rem}.personal label{margin-bottom:.8rem}
-#seniorityMessage:empty{display:none}
+#personalMessage:empty{display:none}
 #formError{white-space:pre-line}
 #aiDialog{width:min(780px,calc(100% - 22px))}#aiDialog textarea{font:12px/1.4 ui-monospace,Consolas,monospace}#aiDialog h3{margin:.9rem 0 .4rem}.ai-item{border-top:1px solid var(--line);padding:.5rem 0}.ai-item small{display:block;color:var(--muted);margin-inline-start:1.6rem}#aiAdvice li+li{margin-top:.3rem}
 .scan-tips{margin:.65rem 0 .8rem;color:var(--muted)}
@@ -620,6 +620,7 @@ const translations = [
 ['Choisir un établissement','Choose an institution','اختر مؤسسة'],['Autre (saisir le nom)','Other (type the name)','أخرى (اكتب الاسم)'],
 ['Nom de l’établissement','Institution name','اسم المؤسسة'],
 ['Données personnelles','Personal details','البيانات الشخصية'],['Données personnelles enregistrées.','Personal details saved.','تم حفظ البيانات الشخصية.'],
+['Date d’effet, enfant de moudjahid et ancienneté Sud : onglet Données personnelles.','Promotion date, moudjahid child and South seniority: Personal details tab.','تاريخ سريان الترقية وابن مجاهد والأقدمية في الجنوب: تبويب البيانات الشخصية.'],
 ['Ces informations remplissent l’en-tête du rapport CUN 55.','These details fill the header of the CUN 55 report.','تُستعمل هذه المعلومات لملء رأس تقرير الدورة 55.']
 ];
 const dictionary = new Map(translations.map(([fr,en,ar])=>[fr,{en,ar}]));
@@ -856,7 +857,7 @@ function render() {
     '<div class="score"><div class="score-label">' + t('Justificatifs collectés') + '</div><div class="number">' + attachments +
     ' <small>' + t('fichier(s)') + '</small></div><div class="hint">' + missing + ' ' + t('élément(s) sans justificatif') + '</div></div>';
   el('habilitationService').hidden = !hab;
-  el('seniorityForm').hidden = hab;
+  el('seniorityFields').hidden = el('eligibilityNote').hidden = hab;
   el('reportBox').hidden = hab;
   el('aiEnabled').checked = aiEnabled();
   el('aiOpen').hidden = !aiEnabled();
@@ -868,7 +869,7 @@ function render() {
     el('southernSeniority').checked = state.settings.southernSeniority === true;
     for (const name of reportIdentity) el(name).value = state.settings[name] ?? '';
     syncInstitution();
-    el('seniorityMessage').textContent = el('personalMessage').textContent = '';
+    el('personalMessage').textContent = '';
   }
   const seniority = cunSeniority(state.settings);
   const latestDate = new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:'UTC'}).format(new Date(seniority.latest));
@@ -1534,31 +1535,17 @@ el('service').onchange = use(async () => {
   try { await commit({...state,settings:{...state.settings,service:checked('service')}}); }
   catch (error) { render(); throw error; }
 });
-el('seniorityForm').onsubmit = async event => {
-  event.preventDefault();
-  if (!database || isHab() || committing) return;
-  const promotionDate = value('promotionDate');
-  if (!validPromotionDate(promotionDate)) {
-    el('seniorityMessage').textContent = t('Date de promotion à renseigner');
-    return;
-  }
-  el('saveSeniority').disabled = true;
-  try {
-    await commit({...state,settings:{...state.settings,promotionDate,moudjahidChild:value('moudjahidChild'),
-      southernSeniority:checked('southernSeniority')}});
-    el('seniorityMessage').textContent = t('Recevabilité administrative enregistrée.');
-  } catch (error) {
-    el('seniorityMessage').textContent = t(humanError(error));
-  } finally {
-    el('saveSeniority').disabled = false;
-  }
-};
 el('personalForm').onsubmit = async event => {
   event.preventDefault();
   if (!database || committing) return;
+  const seniority = isHab() ? {} : {promotionDate:value('promotionDate'),moudjahidChild:value('moudjahidChild'),southernSeniority:checked('southernSeniority')};
+  if (seniority.promotionDate && !validPromotionDate(seniority.promotionDate)) {
+    el('personalMessage').textContent = t('Date de promotion à renseigner');
+    return;
+  }
   el('savePersonal').disabled = true;
   try {
-    await commit({...state,settings:{...state.settings,...Object.fromEntries(reportIdentity.map(name => [name,value(name)]))}});
+    await commit({...state,settings:{...state.settings,...seniority,...Object.fromEntries(reportIdentity.map(name => [name,value(name)]))}});
     el('personalMessage').textContent = t('Données personnelles enregistrées.');
   } catch (error) {
     el('personalMessage').textContent = t(humanError(error));
@@ -1645,10 +1632,9 @@ function lock(message = '') {
   el('records').replaceChildren();
   el('scores').replaceChildren();
   el('eligibility').replaceChildren();
-  el('seniorityForm').reset();
   el('personalForm').reset();
   el('institutionOther').hidden = true;
-  el('seniorityMessage').textContent = '';
+  el('personalMessage').textContent = '';
   displayedSenioritySettings = undefined;
   el('alert').textContent = '';
   el('fileList').replaceChildren();
@@ -1811,20 +1797,19 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <label for="institutionChoice"><span data-t="Établissement universitaire">Établissement universitaire</span><select id="institutionChoice"></select></label><label for="institution" id="institutionOther" hidden><span data-t="Nom de l’établissement">Nom de l’établissement</span><input id="institution" maxlength="200"></label>
 <label for="filiere"><span data-t="Filière">Filière</span><input id="filiere" maxlength="200"></label>
 <label for="specialty"><span data-t="Spécialité">Spécialité</span><input id="specialty" maxlength="200"></label>
+<div id="seniorityFields">
+<label for="promotionDate"><span data-t="Date d’effet de la promotion MCA">Date d’effet de la promotion MCA</span><input id="promotionDate" type="date"></label>
+<label for="moudjahidChild"><span data-t="Enfant de moudjahid">Enfant de moudjahid</span><select id="moudjahidChild"><option value="" data-t="Non renseigné">Non renseigné</option><option value="yes" data-t="Oui">Oui</option><option value="no" data-t="Non">Non</option></select></label>
+<label class="check"><input id="southernSeniority" type="checkbox" aria-describedby="southernNote"> <span data-t="Ancienneté Sud (4 ans)">Ancienneté Sud (4 ans)</span></label>
+<p id="southernNote" class="small" data-t="Si votre administration le confirme.">Si votre administration le confirme.</p>
+</div>
 <button type="submit" class="primary" id="savePersonal" data-t="Enregistrer">Enregistrer</button>
 <p id="personalMessage" class="small" role="status"></p>
 </form></section>
 <aside>
 <section class="panel side"><h2 data-t="Recevabilité">Recevabilité</h2>
 <div id="habilitationService" hidden><label class="check"><input type="checkbox" id="service"> <span data-t="Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.">Habilitation : grade MCB, trois ans d’activité effective, doctorat depuis au moins un an et même filière.</span></label></div>
-<form id="seniorityForm" hidden>
-<label for="promotionDate"><span data-t="Date d’effet de la promotion MCA">Date d’effet de la promotion MCA</span><input id="promotionDate" type="date" required></label>
-<label for="moudjahidChild"><span data-t="Enfant de moudjahid">Enfant de moudjahid</span><select id="moudjahidChild"><option value="" data-t="Non renseigné">Non renseigné</option><option value="yes" data-t="Oui">Oui</option><option value="no" data-t="Non">Non</option></select></label>
-<label class="check"><input id="southernSeniority" type="checkbox" aria-describedby="southernNote"> <span data-t="Ancienneté Sud (4 ans)">Ancienneté Sud (4 ans)</span></label>
-<p id="southernNote" class="small" data-t="Si votre administration le confirme.">Si votre administration le confirme.</p>
-<button type="submit" id="saveSeniority" data-t="Enregistrer">Enregistrer</button>
-<p id="seniorityMessage" class="small" role="status"></p>
-</form>
+<p id="eligibilityNote" class="small" data-t="Date d’effet, enfant de moudjahid et ancienneté Sud : onglet Données personnelles.">Date d’effet, enfant de moudjahid et ancienneté Sud : onglet Données personnelles.</p>
 <div id="eligibility"></div></section>
 <section class="panel side"><h2 data-t="Documents du dossier">Documents du dossier</h2><p data-t="Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.">Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.</p><button type="button" id="csv" data-t="Exporter la synthèse CSV">Exporter la synthèse CSV</button><div id="reportBox"><button type="button" id="report" class="primary" style="margin-top:.6rem" data-t="Remplir le rapport CUN 55 (Word)">Remplir le rapport CUN 55 (Word)</button><p class="small" style="margin:.45rem 0 0" data-t="Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.">Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.</p></div><div style="margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem"><h3 data-t="Assistant IA (facultatif)">Assistant IA (facultatif)</h3><label class="check" style="margin-top:.4rem"><input type="checkbox" id="aiEnabled"><span data-t="Activer l’assistant IA">Activer l’assistant IA</span></label><p class="small" data-t="Désactivé par défaut. L’application n’envoie rien à une IA : vous copiez vous-même le texte vers l’outil de votre choix (Claude, ChatGPT…). Votre nom n’y figure pas.">Désactivé par défaut. L’application n’envoie rien à une IA : vous copiez vous-même le texte vers l’outil de votre choix (Claude, ChatGPT…). Votre nom n’y figure pas.</p><button type="button" id="aiOpen" hidden style="margin-top:.5rem" data-t="Ouvrir l’assistant IA">Ouvrir l’assistant IA</button></div></section>
 </aside></div>
