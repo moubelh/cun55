@@ -589,7 +589,15 @@ const translations = [
 ['Fichier vide ignoré :','Empty file skipped:','تم تجاهل ملف فارغ:'],
 ['Synthèse du barème','Score summary','ملخص التنقيط'],
 ['Sections du dossier','Application sections','أقسام الملف'],
-['Filtrer les justificatifs','Filter by supporting documents','تصفية حسب الوثائق الثبوتية']
+['Filtrer les justificatifs','Filter by supporting documents','تصفية حسب الوثائق الثبوتية'],
+['Nom et prénom','Full name','الاسم واللقب'],['Établissement universitaire','University','المؤسسة الجامعية'],
+['Filière','Field of study','الشعبة'],['Spécialité','Specialty','التخصص'],
+['Remplir le rapport CUN 55 (Word)','Fill in the CUN 55 report (Word)','ملء تقرير الدورة 55 (Word)'],
+['Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.','The report follows the chosen language: Arabic template in Arabic, French template otherwise.','يتبع التقرير اللغة المختارة: النموذج العربي بالعربية، وإلا فالنموذج الفرنسي.'],
+['Préparation du rapport…','Preparing the report…','جارٍ إعداد التقرير…'],
+['Rapport prêt. Relisez-le et complétez les colonnes vides dans Word.','Report ready. Review it and complete the empty columns in Word.','التقرير جاهز. راجعه وأكمل الخانات الفارغة في Word.'],
+['Modèle de rapport introuvable ou invalide.','Report template missing or invalid.','نموذج التقرير غير موجود أو غير صالح.'],
+['Anglais','English','الإنجليزية'],['co-encadrement','co-supervision','إشراف مشترك']
 ];
 const dictionary = new Map(translations.map(([fr,en,ar])=>[fr,{en,ar}]));
 const locales = ['fr','en','ar'];
@@ -621,6 +629,7 @@ function cunSeniority(settings) {
   return {southern,latest,hasDate:validPromotionDate(date),met:validPromotionDate(date) && date <= latest};
 }
 const id = () => crypto.randomUUID();
+const reportIdentity = ['fullName','institution','filiere','specialty'];
 let state = emptyState();
 let database;
 let committing = false;
@@ -798,12 +807,14 @@ function render() {
     ' <small>' + t('fichier(s)') + '</small></div><div class="hint">' + missing + ' ' + t('élément(s) sans justificatif') + '</div></div>';
   el('habilitationService').hidden = !hab;
   el('seniorityForm').hidden = hab;
+  el('reportBox').hidden = hab;
   el('service').checked = state.settings.service;
   if (displayedSenioritySettings !== state.settings) {
     displayedSenioritySettings = state.settings;
     el('promotionDate').value = state.settings.promotionDate ?? '';
     el('moudjahidChild').value = state.settings.moudjahidChild ?? '';
     el('southernSeniority').checked = state.settings.southernSeniority === true;
+    for (const name of reportIdentity) el(name).value = state.settings[name] ?? '';
     el('seniorityMessage').textContent = '';
   }
   const seniority = cunSeniority(state.settings);
@@ -1093,6 +1104,188 @@ async function exportZip() {
     if (database === connection) announce(humanError(error),true);
   } finally { button.disabled = false; }
 }
+// Fill the official CUN 55 Word report (French or Arabic template) from the dossier.
+const wordNs = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+async function readZip(blob) {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const view = new DataView(buf.buffer);
+  let end = buf.length - 22;
+  while (end >= 0 && view.getUint32(end,true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('Modèle de rapport introuvable ou invalide.');
+  const files = [];
+  let at = view.getUint32(end + 16,true);
+  for (let i = 0, n = view.getUint16(end + 10,true); i < n; i++) {
+    if (view.getUint32(at,true) !== 0x02014b50) throw new Error('Modèle de rapport introuvable ou invalide.');
+    const method = view.getUint16(at + 10,true), packed = view.getUint32(at + 20,true);
+    const nameLength = view.getUint16(at + 28,true), extra = view.getUint16(at + 30,true), comment = view.getUint16(at + 32,true);
+    const local = view.getUint32(at + 42,true);
+    const path = new TextDecoder().decode(buf.subarray(at + 46,at + 46 + nameLength));
+    const start = local + 30 + view.getUint16(local + 26,true) + view.getUint16(local + 28,true);
+    const raw = buf.subarray(start,start + packed);
+    if (method !== 0 && method !== 8) throw new Error('Modèle de rapport introuvable ou invalide.');
+    const blob = method === 0 ? new Blob([raw])
+      : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    if (!path.endsWith('/')) files.push({path,blob});
+    at += 46 + nameLength + extra + comment;
+  }
+  return files;
+}
+// One entry per multi-row table of the template, in document order (both languages).
+const reportTables = [
+  r => r.type === 'course', r => r.type === 'td', r => r.type === 'tp', r => r.type === 'online',
+  r => r.type === 'handout', r => r.type === 'teachingbook', r => r.type === 'tutor', r => r.type === 'intern',
+  r => r.type === 'tutored', r => r.type === 'team', r => r.type === 'master', r => r.type === 'startupmaster',
+  r => r.type === 'englishlearn', r => r.type === 'article', r => r.type === 'book', r => r.type === 'chapter',
+  r => r.type === 'intl', r => r.type === 'national', r => r.type === 'patent' && r.patent !== 'inapi',
+  r => r.type === 'patent' && r.patent === 'inapi', r => r.type === 'phdtraining',
+  r => r.type === 'phd' || r.type === 'cophd', r => r.type === 'magister', r => r.type === 'event',
+  r => r.type === 'coop', r => r.type === 'expert', r => r.type === 'project' && !r.flag,
+  r => r.type === 'project' && r.flag, r => r.type === 'stars', r => r.type === 'office',
+  r => r.type === 'startup', r => r.type === 'university', r => r.type === 'society',
+];
+// Header keywords, compared after normalize() on both sides (also strips Arabic hamza marks).
+const reportRoles = [
+  ['num',['N°','الرقم'],true],['inst',['Etablissement','المؤسسة'],true],['sem',['Semestriel','سداسي']],
+  ['lang',['Langue','Lanngue','لغة']],['link',['Lien','URL','الرابط']],['rank',['Catégorie','التصنيف']],
+  ['position',['Position','ترتيب']],['journal',['revue','المجلة']],['index',['Proceeding']],['code',['Code','رمز']],
+  ['year',['Année','سنة']],['date',['Date','تاريخ']],['title',['Titre','Intitul','Module','عنوان','مقاييس','تسمية','وصف']],
+].map(([name,words,exact]) => [name,label => words.some(word => exact ? label === normalize(word) : label.includes(normalize(word)))]);
+function reportCells(row) {
+  let column = 0;
+  return [...row.children].filter(node => node.localName === 'tc').map(cell => {
+    const span = Number(cell.getElementsByTagNameNS(wordNs,'gridSpan')[0]?.getAttributeNS(wordNs,'val')) || 1;
+    const item = {cell,column};
+    column += span;
+    return item;
+  });
+}
+// New run with the given style; Latin text and numbers drop the right-to-left run flag.
+function reportRun(doc,style,text) {
+  const run = doc.createElementNS(wordNs,'w:r');
+  if (style) {
+    const copy = doc.createElementNS(wordNs,'w:rPr');
+    const latin = /[0-9A-Za-z]/.test(text);
+    for (const node of style.children) {
+      if (['ins','del','rPrChange'].includes(node.localName) || (latin && node.localName === 'rtl')) continue;
+      copy.append(node.cloneNode(true));
+    }
+    run.append(copy);
+  }
+  const textNode = doc.createElementNS(wordNs,'w:t');
+  textNode.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');
+  textNode.textContent = text;
+  run.append(textNode);
+  return run;
+}
+function setCellText(doc,cell,text) {
+  const paragraphs = [...cell.children].filter(node => node.localName === 'p');
+  paragraphs.slice(1).forEach(node => node.remove());
+  const paragraph = paragraphs[0];
+  for (const node of [...paragraph.childNodes]) if (node.localName !== 'pPr') node.remove();
+  if (!text) return;
+  const mark = [...(paragraph.getElementsByTagNameNS(wordNs,'pPr')[0]?.children || [])].find(node => node.localName === 'rPr');
+  paragraph.append(reportRun(doc,mark,text));
+}
+function fillReportLine(doc,paragraph,value) {
+  const texts = [...paragraph.getElementsByTagNameNS(wordNs,'t')];
+  const index = texts.findIndex(node => node.textContent.includes(':'));
+  if (index < 0) return;
+  const head = texts[index].textContent;
+  texts[index].textContent = head.slice(0,head.indexOf(':') + 1);
+  for (const node of texts.slice(index + 1)) node.textContent = '';
+  const run = texts[index].parentNode;
+  const style = [...run.children].find(node => node.localName === 'rPr');
+  run.after(reportRun(doc,style,' ' + value));
+}
+function fillReportXml(xml,records,settings,lang) {
+  const tr = text => lang === 'ar' ? (dictionary.get(text)?.ar || text) : text;
+  // In the Arabic template, keep Latin text and numbers left-to-right (otherwise 2022/2023 reads 2023/2022).
+  const ltr = text => lang === 'ar' && /[0-9A-Za-z]/.test(text || '') ? '\u202A' + text + '\u202C' : text;
+  const doc = new DOMParser().parseFromString(xml,'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('Modèle de rapport introuvable ou invalide.');
+  const body = doc.getElementsByTagNameNS(wordNs,'body')[0];
+  const textOf = node => [...node.getElementsByTagNameNS(wordNs,'t')].map(item => item.textContent).join('');
+  const date = validPromotionDate(settings.promotionDate) ? settings.promotionDate.split('-').reverse().join('/') : '';
+  const lines = [
+    [['Nom et prénom','الإسم و اللقب','الاسم و اللقب','الاسم واللقب'],settings.fullName],
+    [['Etablissement','المؤسسة الجامعية'],settings.institution],[['Date de promotion','تاريخ الترقية'],date],
+    [['Domaine','الميدان'],tr(settings.domain === 'shs' ? 'Sciences humaines et sociales' : 'Sciences et technologies')],
+    [['Filière','الشعبة'],settings.filiere],[['Spécialité','التخصص'],settings.specialty],
+  ];
+  const paragraphs = [...body.children].filter(node => node.localName === 'p').slice(0,20);
+  for (const [labels,value] of lines) {
+    const paragraph = paragraphs.find(node => labels.some(label => normalize(textOf(node)).startsWith(normalize(label))));
+    if (paragraph && value?.trim()) fillReportLine(doc,paragraph,ltr(value.trim()));
+  }
+  const tables = [...body.children].filter(node => node.localName === 'tbl' &&
+    [...node.children].filter(row => row.localName === 'tr').length > 1);
+  if (tables.length !== reportTables.length) throw new Error('Modèle de rapport introuvable ou invalide.');
+  const positions = {first:'Premier auteur',second:'Deuxième auteur',other:'Troisième auteur ou au-delà'};
+  const used = records.filter(record => record.counted && byId[record.type]?.group !== 'adm');
+  tables.forEach((table,index) => {
+    const matching = used.filter(reportTables[index]);
+    if (!matching.length) return;
+    const rows = [...table.children].filter(node => node.localName === 'tr');
+    const isHeader = row => row.getElementsByTagNameNS(wordNs,'vMerge').length > 0 || !/^[\d.…\s]*$/.test(textOf(row));
+    let first = 0;
+    rows.forEach((row,i) => { if (isHeader(row)) first = i + 1; });
+    if (first === 0 || first >= rows.length) return;
+    const roles = {};
+    const taken = new Set();
+    for (const {cell,column} of reportCells(rows[0])) {
+      const label = normalize(textOf(cell));
+      const role = reportRoles.find(([name,matches]) => matches(label) && !(name === 'title' && taken.has('title')))?.[0];
+      if (role && !taken.has(role)) { roles[column] = role; taken.add(role); }
+    }
+    if (!taken.has('title')) {
+      const free = reportCells(rows[0]).find(({column}) => !roles[column]);
+      if (free) roles[free.column] = 'title';
+    }
+    if (!taken.has('year')) {
+      const dateColumn = Object.keys(roles).find(column => roles[column] === 'date');
+      if (dateColumn !== undefined) roles[dateColumn] = 'year';
+    }
+    const template = rows[first];
+    rows.slice(first).forEach(row => row.remove());
+    matching.forEach((record,n) => {
+      const row = template.cloneNode(true);
+      const [year,semester] = (record.period || '').split(' ');
+      const doi = record.ref && !/^https?:\/\//i.test(record.ref) && /^10\./.test(record.ref) ? 'https://doi.org/' + record.ref : record.ref;
+      const english = record.flag && !['intl','project','article'].includes(record.type);
+      const values = {
+        num:String(n + 1),inst:settings.institution || '',sem:semester || '',year:year || '',
+        lang:english ? tr('Anglais') : '',link:/^https?:\/\//i.test(doi || '') ? doi : '',
+        rank:record.rank || '',position:record.position ? tr(positions[record.position]) : '',
+        journal:record.journal || '',index:record.type === 'intl' && record.flag ? tr('Oui') : '',code:record.ref || '',
+        title:record.title + (record.type === 'cophd' ? ' (' + tr('co-encadrement') + ')' : ''),
+      };
+      for (const {cell,column} of reportCells(row)) setCellText(doc,cell,roles[column] ? ltr(values[roles[column]] || '') : '');
+      table.append(row);
+    });
+  });
+  const out = new XMLSerializer().serializeToString(doc);
+  return out.startsWith('<?xml') ? out : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + out;
+}
+async function exportReport() {
+  const button = el('report');
+  if (button.disabled || isHab()) return;
+  const lang = locale === 'ar' ? 'ar' : 'fr';
+  button.disabled = true;
+  announce('Préparation du rapport…');
+  try {
+    const response = await fetch('templates/rapport-cun55-' + lang + '.docx',{cache:'no-cache'});
+    if (!response.ok) throw new Error('Modèle de rapport introuvable ou invalide.');
+    const files = await readZip(await response.blob());
+    const documentFile = files.find(file => file.path === 'word/document.xml');
+    if (!documentFile) throw new Error('Modèle de rapport introuvable ou invalide.');
+    const xml = fillReportXml(await documentFile.blob.text(),state.records,state.settings,lang);
+    documentFile.blob = new Blob([xml],{type:'application/xml'});
+    const archive = await makeZip(files);
+    download(new Blob([archive],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),
+      'Rapport_CUN55_' + lang.toUpperCase() + '.docx');
+    announce('Rapport prêt. Relisez-le et complétez les colonnes vides dans Word.');
+  } finally { button.disabled = false; }
+}
 async function backup() {
   el('backup').disabled = true;
   try {
@@ -1141,7 +1334,8 @@ async function restore(event) {
   const {promotionDate,moudjahidChild,southernSeniority} = data.settings;
   if ((promotionDate !== undefined && promotionDate !== '' && !validPromotionDate(promotionDate)) ||
       (moudjahidChild !== undefined && !['','yes','no'].includes(moudjahidChild)) ||
-      (southernSeniority !== undefined && typeof southernSeniority !== 'boolean')) invalidBackup();
+      (southernSeniority !== undefined && typeof southernSeniority !== 'boolean') ||
+      reportIdentity.some(name => data.settings[name] !== undefined && (typeof data.settings[name] !== 'string' || data.settings[name].length > 200))) invalidBackup();
   if (kindOf(data.settings) !== kindOf(state.settings)) throw new Error(t('Cette sauvegarde correspond à un autre parcours.'));
   const records = data.records.map(restoreRecord);
   if (new Set(records.map(record => record.id)).size !== records.length) invalidBackup();
@@ -1172,7 +1366,7 @@ el('seniorityForm').onsubmit = async event => {
   el('saveSeniority').disabled = true;
   try {
     await commit({...state,settings:{...state.settings,promotionDate,moudjahidChild:value('moudjahidChild'),
-      southernSeniority:checked('southernSeniority')}});
+      southernSeniority:checked('southernSeniority'),...Object.fromEntries(reportIdentity.map(name => [name,value(name)]))}});
     el('seniorityMessage').textContent = t('Recevabilité administrative enregistrée.');
   } catch (error) {
     el('seniorityMessage').textContent = t(humanError(error));
@@ -1235,6 +1429,7 @@ el('exportZip').onclick = use(exportZip);
 el('restore').onclick = () => el('restoreFile').click();
 el('restoreFile').onchange = use(restore);
 el('csv').onclick = exportCsv;
+el('report').onclick = use(exportReport);
 
 function lock(message = '') {
   state = emptyState();
@@ -1404,11 +1599,15 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <label for="moudjahidChild"><span data-t="Enfant de moudjahid">Enfant de moudjahid</span><select id="moudjahidChild"><option value="" data-t="Non renseigné">Non renseigné</option><option value="yes" data-t="Oui">Oui</option><option value="no" data-t="Non">Non</option></select></label>
 <label class="check"><input id="southernSeniority" type="checkbox" aria-describedby="southernNote"> <span data-t="Ancienneté Sud (4 ans)">Ancienneté Sud (4 ans)</span></label>
 <p id="southernNote" class="small" data-t="Si votre administration le confirme.">Si votre administration le confirme.</p>
+<label for="fullName"><span data-t="Nom et prénom">Nom et prénom</span><input id="fullName" maxlength="200" autocomplete="name"></label>
+<label for="institution"><span data-t="Établissement universitaire">Établissement universitaire</span><input id="institution" maxlength="200"></label>
+<label for="filiere"><span data-t="Filière">Filière</span><input id="filiere" maxlength="200"></label>
+<label for="specialty"><span data-t="Spécialité">Spécialité</span><input id="specialty" maxlength="200"></label>
 <button type="submit" id="saveSeniority" data-t="Enregistrer">Enregistrer</button>
 <p id="seniorityMessage" class="small" role="status"></p>
 </form>
 <div id="eligibility"></div></section>
-<section class="panel side"><h2 data-t="Documents du dossier">Documents du dossier</h2><p data-t="Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.">Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.</p><button type="button" id="csv" data-t="Exporter la synthèse CSV">Exporter la synthèse CSV</button></section>
+<section class="panel side"><h2 data-t="Documents du dossier">Documents du dossier</h2><p data-t="Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.">Les fichiers sont enregistrés dans votre espace privé. La sauvegarde JSON contient aussi les pièces jointes.</p><button type="button" id="csv" data-t="Exporter la synthèse CSV">Exporter la synthèse CSV</button><div id="reportBox"><button type="button" id="report" class="primary" style="margin-top:.6rem" data-t="Remplir le rapport CUN 55 (Word)">Remplir le rapport CUN 55 (Word)</button><p class="small" style="margin:.45rem 0 0" data-t="Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.">Le rapport suit la langue choisie : modèle arabe en arabe, sinon modèle français.</p></div></section>
 </aside></div>
 <footer><span id="sessionDates"></span> · <a target="_blank" rel="noopener" href="https://progres.mesrs.dz/webgrh">PROGRES</a> · <span data-t="Vérification indicative, selon les justificatifs et la commission compétente.">Vérification indicative, selon les justificatifs et la commission compétente.</span></footer>
 </div>
