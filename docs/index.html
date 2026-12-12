@@ -479,6 +479,8 @@ function estimateHabilitation(records, settings) {
 }
 
 const translations = [
+['Réalisé par Mourad Belhadj, Université de Ouargla','Developed by Mourad Belhadj, University of Ouargla','من تطوير مراد بلحاج، جامعة ورقلة'],
+['Page personnelle','Personal website','الصفحة الشخصية'],
 ["Confidentialité et utilisation","Privacy and use","الخصوصية والاستخدام"],
 ['Dossiers universitaires','Academic applications','الملفات الجامعية'],
 ['Professeur · CUN 55','Professor · CUN 55','أستاذ التعليم العالي · الدورة 55'],
@@ -1933,7 +1935,10 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 </aside></div>
 <footer><span id="sessionDates"></span> · <a target="_blank" rel="noopener" href="https://progres.mesrs.dz/webgrh">PROGRES</a> · <span data-t="Vérification indicative, selon les justificatifs et la commission compétente.">Vérification indicative, selon les justificatifs et la commission compétente.</span></footer>
 </div>
-<p style="margin:1.4rem 0"><a href="./privacy.html" data-t="Confidentialité et utilisation">Confidentialité et utilisation</a></p>
+<footer>
+<p><a href="./privacy.html" data-t="Confidentialité et utilisation">Confidentialité et utilisation</a></p>
+<p style="margin-top:.4rem"><span data-t="Réalisé par Mourad Belhadj, Université de Ouargla">Réalisé par Mourad Belhadj, Université de Ouargla</span> · <a href="https://moubelh.github.io/" data-t="Page personnelle">Page personnelle</a></p>
+</footer>
 </main>
 <dialog id="editor"><form id="activityForm"><div class="modal-title"><h2 id="editorTitle">Ajouter une activité</h2><button type="button" id="cancelTop" aria-label="Fermer">×</button></div>
 <label><span data-t="Rubrique">Rubrique</span><select id="group"><option value="ped" data-t="Pédagogie">Pédagogie</option><option value="res" data-t="Recherche">Recherche</option><option value="adm" data-t="Pièces administratives">Pièces administratives</option></select></label>
