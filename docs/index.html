@@ -262,6 +262,23 @@ class CloudDossier {
     });
   }
 
+  async requestReset(email) {
+    await this.#api('/auth/v1/recover?redirect_to=' + encodeURIComponent(CloudDossier.#site()), {
+      method:'POST',body:JSON.stringify({email}),headers:this.#json,
+    });
+  }
+
+  // The token comes from the reset link and is kept in memory only.
+  async resetAccount(token) {
+    return (await (await this.#api('/auth/v1/user',{token})).json()).email || '';
+  }
+
+  // Changes the password, then closes every open session of the account.
+  async resetPassword(token, password) {
+    await this.#api('/auth/v1/user',{method:'PUT',token,body:JSON.stringify({password}),headers:this.#json});
+    await this.#api('/auth/v1/logout?scope=global',{method:'POST',token}).catch(() => {});
+  }
+
   // Name and options given at registration, or the name from Google.
   get profile() { return this.#session?.user?.user_metadata || {}; }
 
@@ -764,6 +781,14 @@ const translations = [
 ['Adresse électronique refusée. Vérifiez-la.','Email address rejected. Check it.','البريد الإلكتروني مرفوض. تحقق منه.'],
 ['Le site ne peut pas encore envoyer d’e-mail à cette adresse. Contactez l’administrateur du site.','The site cannot send email to this address yet. Contact the site administrator.','لا يستطيع الموقع بعد إرسال بريد إلى هذا العنوان. اتصل بمسؤول الموقع.'],
 ['La création de compte est fermée pour le moment.','Account creation is closed for now.','إنشاء الحسابات مغلق حاليًا.'],
+['Mot de passe oublié ?','Forgot your password?','نسيت كلمة المرور؟'],
+['Choisir un nouveau mot de passe','Choose a new password','اختيار كلمة مرور جديدة'],
+['Enregistrer le mot de passe','Save the password','حفظ كلمة المرور'],
+['Saisissez d’abord votre adresse électronique ci-dessus.','First enter your email address above.','أدخل أولًا بريدك الإلكتروني أعلاه.'],
+['Si un compte existe pour cette adresse, un lien pour choisir un nouveau mot de passe vient d’être envoyé. Regardez aussi les courriers indésirables.','If an account exists for this address, a link to choose a new password has been sent. Check your spam folder too.','إذا كان لهذا البريد حساب، فقد أُرسل رابط لاختيار كلمة مرور جديدة. تحقق أيضًا من البريد غير المرغوب فيه.'],
+['Ce lien a expiré ou a déjà servi. Saisissez votre adresse, puis cliquez sur « Mot de passe oublié ? ».','This link has expired or was already used. Enter your email, then click “Forgot your password?”.','انتهت صلاحية هذا الرابط أو سبق استعماله. أدخل بريدك ثم انقر على «نسيت كلمة المرور؟».'],
+['Mot de passe modifié. Connectez-vous avec le nouveau.','Password changed. Sign in with the new one.','تم تغيير كلمة المرور. سجّل الدخول بالكلمة الجديدة.'],
+['Choisissez un mot de passe différent de l’ancien.','Choose a password different from the old one.','اختر كلمة مرور مختلفة عن القديمة.'],
 ['Suppression annulée.','Deletion cancelled.','تم إلغاء الحذف.'],['Compte administrateur : il ne peut pas être supprimé.','Administrator account: it cannot be deleted.','حساب المسؤول: لا يمكن حذفه.'],['Des pièces jointes n’ont pas pu être supprimées. Réessayez.','Some attachments could not be deleted. Try again.','تعذّر حذف بعض المرفقات. أعد المحاولة.'],['Suppression en cours…','Deleting…','جارٍ الحذف…'],
 ['Dossier supprimé. Vous pouvez en créer un nouveau.','Dossier deleted. You can create a new one.','تم حذف الملف. يمكنك إنشاء ملف جديد.'],
 ['Compte supprimé. Toutes vos données ont été effacées.','Account deleted. All your data has been erased.','تم حذف الحساب ومحو كل بياناتك.'],
@@ -2080,9 +2105,13 @@ function lock(message = '') {
   el('loginMessage').textContent = t(message);
 }
 
+let resetToken = '';
 function showSignup(open) {
+  resetToken = '';
+  el('resetForm').reset();
+  el('resetForm').hidden = true;
   el('signupForm').hidden = !open;
-  el('googleForm').hidden = el('loginForm').hidden = el('showSignup').hidden = open;
+  el('googleForm').hidden = el('loginForm').hidden = el('showSignup').hidden = el('forgotPassword').hidden = open;
   el('resendActivation').hidden = true;
   el('loginMessage').textContent = '';
   if (open) el('signupName').focus();
@@ -2094,6 +2123,7 @@ function signupError(error) {
     weak_password:'Mot de passe trop faible. Choisissez-en un plus long, avec des lettres et des chiffres.',
     email_address_invalid:'Adresse électronique refusée. Vérifiez-la.',
     email_address_not_authorized:'Le site ne peut pas encore envoyer d’e-mail à cette adresse. Contactez l’administrateur du site.',
+    same_password:'Choisissez un mot de passe différent de l’ancien.',
     signup_disabled:'La création de compte est fermée pour le moment.',
   };
   return messages[error.code] || humanError(error);
@@ -2129,6 +2159,50 @@ el('resendActivation').onclick = async () => {
     el('loginMessage').textContent = t('Si ce compte attend son activation, un nouveau lien vient d’être envoyé.');
   } catch (error) { el('loginMessage').textContent = t(signupError(error)); }
   finally { el('resendActivation').disabled = false; }
+};
+el('forgotPassword').onclick = async () => {
+  if (!el('email').value.trim()) {
+    el('loginMessage').textContent = t('Saisissez d’abord votre adresse électronique ci-dessus.');
+    el('email').focus();
+    return;
+  }
+  if (!el('email').reportValidity()) return;
+  el('forgotPassword').disabled = true;
+  try {
+    await new CloudDossier().requestReset(value('email'));
+    // Same message whether or not the address has an account.
+    el('loginMessage').textContent = t('Si un compte existe pour cette adresse, un lien pour choisir un nouveau mot de passe vient d’être envoyé. Regardez aussi les courriers indésirables.');
+  } catch (error) { el('loginMessage').textContent = t(signupError(error)); }
+  finally { el('forgotPassword').disabled = false; }
+};
+const resetExpired = 'Ce lien a expiré ou a déjà servi. Saisissez votre adresse, puis cliquez sur « Mot de passe oublié ? ».';
+async function openReset(token) {
+  let email;
+  try { email = await new CloudDossier().resetAccount(token); }
+  catch (error) { lock([401,403].includes(error.status) ? resetExpired : humanError(error)); return; }
+  lock();
+  resetToken = token;
+  el('googleForm').hidden = el('loginForm').hidden = el('showSignup').hidden = el('forgotPassword').hidden = true;
+  el('resetEmail').value = email;
+  el('resetForm').hidden = false;
+  el('resetPassword').focus();
+}
+el('cancelReset').onclick = () => showSignup(false);
+el('resetForm').onsubmit = async event => {
+  event.preventDefault();
+  if (!resetToken || el('resetButton').disabled) return;
+  const password = el('resetPassword').value, email = el('resetEmail').value;
+  if (password !== el('resetPassword2').value) { el('loginMessage').textContent = t('Les deux mots de passe sont différents.'); return; }
+  el('resetButton').disabled = true;
+  try {
+    await new CloudDossier().resetPassword(resetToken,password);
+    lock('Mot de passe modifié. Connectez-vous avec le nouveau.');
+    el('email').value = email;
+    el('password').focus();
+  } catch (error) {
+    if ([401,403].includes(error.status)) lock(resetExpired);
+    else el('loginMessage').textContent = t(signupError(error));
+  } finally { el('resetButton').disabled = false; }
 };
 // Registration answers (or the Google name) are proposed again on the setup screen.
 function fillSetup() {
@@ -2228,7 +2302,7 @@ el('setupForm').onsubmit = async event => {
   }
 };
 fillInstitutionChoices();
-el('loginForm').hidden = el('showSignup').hidden = !configured();
+el('loginForm').hidden = el('showSignup').hidden = el('forgotPassword').hidden = !configured();
 el('googleButton').disabled = !configured() || !config.googleEnabled;
 el('googleForm').onsubmit = async event => {
   event.preventDefault();
@@ -2245,6 +2319,9 @@ if (linkExpired || (linkResult.has('access_token') && linkResult.get('type') ===
     : 'Compte activé. Connectez-vous avec votre adresse et votre mot de passe.');
   el('resendActivation').hidden = !linkExpired;
   el('email').focus();
+} else if (linkResult.has('access_token') && linkResult.get('type') === 'recovery') {
+  history.replaceState(null,'',location.pathname);
+  await openReset(linkResult.get('access_token'));
 } else if (oauthQuery.has('code') || oauthQuery.has('error')) {
   const code = oauthQuery.get('code');
   history.replaceState(null,'',location.pathname);
@@ -2292,8 +2369,15 @@ if (linkExpired || (linkResult.has('access_token') && linkResult.get('type') ===
 <p class="small" data-t="Vous recevrez un lien par e-mail. Le compte ne fonctionne qu’après l’ouverture de ce lien.">Vous recevrez un lien par e-mail. Le compte ne fonctionne qu’après l’ouverture de ce lien.</p>
 <div class="oa-actions"><button type="submit" class="primary" id="signupButton" data-t="Créer mon compte">Créer mon compte</button><button type="button" id="cancelSignup" data-t="J’ai déjà un compte">J’ai déjà un compte</button></div>
 </form>
+<form id="resetForm" hidden>
+<h2 data-t="Choisir un nouveau mot de passe">Choisir un nouveau mot de passe</h2>
+<label><span data-t="Adresse électronique">Adresse électronique</span><input id="resetEmail" type="email" autocomplete="username" readonly></label>
+<label><span data-t="Mot de passe (8 caractères au moins)">Mot de passe (8 caractères au moins)</span><input id="resetPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+<label><span data-t="Confirmer le mot de passe">Confirmer le mot de passe</span><input id="resetPassword2" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+<div class="oa-actions"><button type="submit" class="primary" id="resetButton" data-t="Enregistrer le mot de passe">Enregistrer le mot de passe</button><button type="button" id="cancelReset" data-t="Annuler">Annuler</button></div>
+</form>
 <p id="loginMessage" role="status" aria-live="polite"></p>
-<div class="oa-actions"><button type="button" id="resendActivation" hidden data-t="Renvoyer le lien d’activation">Renvoyer le lien d’activation</button><button type="button" id="showSignup" hidden data-t="Créer un compte sans Google">Créer un compte sans Google</button></div>
+<div class="oa-actions"><button type="button" id="resendActivation" hidden data-t="Renvoyer le lien d’activation">Renvoyer le lien d’activation</button><button type="button" id="forgotPassword" hidden data-t="Mot de passe oublié ?">Mot de passe oublié ?</button><button type="button" id="showSignup" hidden data-t="Créer un compte sans Google">Créer un compte sans Google</button></div>
 </section>
 <section id="setupPanel" class="panel login-panel" hidden>
 <h1 data-t="Configurer mon dossier">Configurer mon dossier</h1>
