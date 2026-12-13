@@ -215,6 +215,7 @@ class CloudDossier {
       const problem = await response.json().catch(() => ({}));
       const error = new Error(problem.msg || problem.message || problem.error_description || 'Erreur de connexion à Supabase.');
       error.status = response.status;
+      error.code = problem.error_code || problem.code;
       throw error;
     }
     return response;
@@ -246,6 +247,23 @@ class CloudDossier {
     this.#acceptSession(await response.json());
     await this.#checkAccess();
   }
+
+  // Creates an inactive account: Supabase emails an activation link. No session is opened here.
+  static #site = () => new URL('.',location.href).href;
+  async signUp(email, password, data) {
+    await this.#api('/auth/v1/signup?redirect_to=' + encodeURIComponent(CloudDossier.#site()), {
+      method:'POST',body:JSON.stringify({email,password,data}),headers:this.#json,
+    });
+  }
+
+  async resendActivation(email) {
+    await this.#api('/auth/v1/resend?redirect_to=' + encodeURIComponent(CloudDossier.#site()), {
+      method:'POST',body:JSON.stringify({type:'signup',email}),headers:this.#json,
+    });
+  }
+
+  // Name and options given at registration, or the name from Google.
+  get profile() { return this.#session?.user?.user_metadata || {}; }
 
   async #checkAccess() {
     const check = await this.#api('/rest/v1/rpc/cun55_can_access', {
@@ -724,6 +742,28 @@ const translations = [
 ['Aucun article de revue trouvé pour ce profil.','No journal article found for this profile.','لم يُعثر على مقالات في مجلات لهذا الملف.'],
 ['Importé d’OpenAlex — rang et position à vérifier.','Imported from OpenAlex — check rank and position.','مستورد من OpenAlex — يجب التحقق من الصنف والترتيب.'],
 ['article(s) importé(s). Joignez maintenant les justificatifs.','article(s) imported. Now attach the supporting documents.','مقال(ات) تم استيرادها. أرفق الآن الوثائق الثبوتية.'],
+['Créer un compte','Create an account','إنشاء حساب'],
+['Créer un compte sans Google','Create an account without Google','إنشاء حساب دون Google'],
+['Mot de passe (8 caractères au moins)','Password (at least 8 characters)','كلمة المرور (8 أحرف على الأقل)'],
+['Confirmer le mot de passe','Confirm the password','تأكيد كلمة المرور'],
+['Vous recevrez un lien par e-mail. Le compte ne fonctionne qu’après l’ouverture de ce lien.','You will receive a link by email. The account works only after you open that link.','ستتلقى رابطًا عبر البريد الإلكتروني. لا يعمل الحساب إلا بعد فتح هذا الرابط.'],
+['Créer mon compte','Create my account','إنشاء حسابي'],
+['J’ai déjà un compte','I already have an account','لدي حساب بالفعل'],
+['Renvoyer le lien d’activation','Send the activation link again','إعادة إرسال رابط التفعيل'],
+['Saisissez votre nom et prénom.','Enter your full name.','أدخل اسمك ولقبك.'],
+['Les deux mots de passe sont différents.','The two passwords do not match.','كلمتا المرور غير متطابقتين.'],
+['Création du compte…','Creating the account…','جارٍ إنشاء الحساب…'],
+['Un lien d’activation a été envoyé à votre adresse. Ouvrez-le, puis connectez-vous ici. Si rien n’arrive, regardez les courriers indésirables ; si vous avez déjà un compte, connectez-vous directement.','An activation link has been sent to your address. Open it, then sign in here. If nothing arrives, check your spam folder; if you already have an account, sign in directly.','تم إرسال رابط التفعيل إلى بريدك. افتحه ثم سجّل الدخول هنا. إن لم يصلك شيء فتحقق من البريد غير المرغوب فيه؛ وإن كان لديك حساب فسجّل الدخول مباشرة.'],
+['Si ce compte attend son activation, un nouveau lien vient d’être envoyé.','If this account is waiting for activation, a new link has been sent.','إذا كان هذا الحساب في انتظار التفعيل، فقد أُرسل رابط جديد.'],
+['Compte pas encore activé. Ouvrez le lien reçu par e-mail, ou demandez-en un nouveau.','Account not activated yet. Open the link you received by email, or request a new one.','لم يُفعَّل الحساب بعد. افتح الرابط الذي وصلك بالبريد أو اطلب رابطًا جديدًا.'],
+['Compte activé. Connectez-vous avec votre adresse et votre mot de passe.','Account activated. Sign in with your email and password.','تم تفعيل الحساب. سجّل الدخول ببريدك وكلمة المرور.'],
+['Ce lien a expiré ou a déjà servi. Essayez de vous connecter ; sinon, saisissez votre adresse et demandez un nouveau lien.','This link has expired or was already used. Try signing in; otherwise enter your email and request a new link.','انتهت صلاحية هذا الرابط أو سبق استعماله. جرّب تسجيل الدخول، وإلا فأدخل بريدك واطلب رابطًا جديدًا.'],
+['Trop d’e-mails envoyés pour le moment. Réessayez dans une heure.','Too many emails sent for now. Try again in an hour.','أُرسل عدد كبير من الرسائل حاليًا. أعد المحاولة بعد ساعة.'],
+['Trop de tentatives. Réessayez dans quelques minutes.','Too many attempts. Try again in a few minutes.','محاولات كثيرة. أعد المحاولة بعد دقائق.'],
+['Mot de passe trop faible. Choisissez-en un plus long, avec des lettres et des chiffres.','Password too weak. Choose a longer one with letters and digits.','كلمة المرور ضعيفة. اختر كلمة أطول تضم حروفًا وأرقامًا.'],
+['Adresse électronique refusée. Vérifiez-la.','Email address rejected. Check it.','البريد الإلكتروني مرفوض. تحقق منه.'],
+['Le site ne peut pas encore envoyer d’e-mail à cette adresse. Contactez l’administrateur du site.','The site cannot send email to this address yet. Contact the site administrator.','لا يستطيع الموقع بعد إرسال بريد إلى هذا العنوان. اتصل بمسؤول الموقع.'],
+['La création de compte est fermée pour le moment.','Account creation is closed for now.','إنشاء الحسابات مغلق حاليًا.'],
 ['Suppression annulée.','Deletion cancelled.','تم إلغاء الحذف.'],['Compte administrateur : il ne peut pas être supprimé.','Administrator account: it cannot be deleted.','حساب المسؤول: لا يمكن حذفه.'],['Des pièces jointes n’ont pas pu être supprimées. Réessayez.','Some attachments could not be deleted. Try again.','تعذّر حذف بعض المرفقات. أعد المحاولة.'],['Suppression en cours…','Deleting…','جارٍ الحذف…'],
 ['Dossier supprimé. Vous pouvez en créer un nouveau.','Dossier deleted. You can create a new one.','تم حذف الملف. يمكنك إنشاء ملف جديد.'],
 ['Compte supprimé. Toutes vos données ont été effacées.','Account deleted. All your data has been erased.','تم حذف الحساب ومحو كل بياناتك.'],
@@ -1901,6 +1941,7 @@ el('deleteDossier').onclick = () => dangerous(el('deleteDossier'),
     el('dangerMessage').textContent = '';
     el('setupForm').reset();
     setupPicker.set(null);
+    fillSetup();
     view = 'all';
     el('privateApp').hidden = true;
     el('setupPanel').hidden = false;
@@ -2034,7 +2075,67 @@ function lock(message = '') {
   el('setupForm').reset();
   el('setupMessage').textContent = '';
   el('loginPanel').hidden = false;
+  el('signupForm').reset();
+  showSignup(false);
   el('loginMessage').textContent = t(message);
+}
+
+function showSignup(open) {
+  el('signupForm').hidden = !open;
+  el('googleForm').hidden = el('loginForm').hidden = el('showSignup').hidden = open;
+  el('resendActivation').hidden = true;
+  el('loginMessage').textContent = '';
+  if (open) el('signupName').focus();
+}
+function signupError(error) {
+  const messages = {
+    over_email_send_rate_limit:'Trop d’e-mails envoyés pour le moment. Réessayez dans une heure.',
+    over_request_rate_limit:'Trop de tentatives. Réessayez dans quelques minutes.',
+    weak_password:'Mot de passe trop faible. Choisissez-en un plus long, avec des lettres et des chiffres.',
+    email_address_invalid:'Adresse électronique refusée. Vérifiez-la.',
+    email_address_not_authorized:'Le site ne peut pas encore envoyer d’e-mail à cette adresse. Contactez l’administrateur du site.',
+    signup_disabled:'La création de compte est fermée pour le moment.',
+  };
+  return messages[error.code] || humanError(error);
+}
+el('showSignup').onclick = () => showSignup(true);
+el('cancelSignup').onclick = () => showSignup(false);
+el('signupForm').onsubmit = async event => {
+  event.preventDefault();
+  if (el('signupButton').disabled) return;
+  const name = value('signupName'), email = value('signupEmail');
+  const password = el('signupPassword').value;
+  if (!name) { el('loginMessage').textContent = t('Saisissez votre nom et prénom.'); return; }
+  if (password !== el('signupPassword2').value) { el('loginMessage').textContent = t('Les deux mots de passe sont différents.'); return; }
+  el('signupButton').disabled = true;
+  el('loginMessage').textContent = t('Création du compte…');
+  try {
+    await new CloudDossier().signUp(email,password,{full_name:name,kind:value('signupKind'),domain:value('signupField')});
+    el('signupForm').reset();
+    showSignup(false);
+    el('email').value = email;
+    el('resendActivation').hidden = false;
+    // Same message whether or not the address already has an account.
+    el('loginMessage').textContent = t('Un lien d’activation a été envoyé à votre adresse. Ouvrez-le, puis connectez-vous ici. Si rien n’arrive, regardez les courriers indésirables ; si vous avez déjà un compte, connectez-vous directement.');
+  } catch (error) {
+    el('loginMessage').textContent = t(signupError(error));
+  } finally { el('signupButton').disabled = false; }
+};
+el('resendActivation').onclick = async () => {
+  if (!el('email').reportValidity()) return;
+  el('resendActivation').disabled = true;
+  try {
+    await new CloudDossier().resendActivation(value('email'));
+    el('loginMessage').textContent = t('Si ce compte attend son activation, un nouveau lien vient d’être envoyé.');
+  } catch (error) { el('loginMessage').textContent = t(signupError(error)); }
+  finally { el('resendActivation').disabled = false; }
+};
+// Registration answers (or the Google name) are proposed again on the setup screen.
+function fillSetup() {
+  const {full_name:name,kind,domain} = database?.profile || {};
+  el('setupName').value = typeof name === 'string' ? name.slice(0,200) : '';
+  if (['professor','habilitation'].includes(kind)) el('kind').value = kind;
+  if (['st','shs'].includes(domain)) el('signupDomain').value = domain;
 }
 
 el('loginForm').onsubmit = async event => {
@@ -2050,7 +2151,10 @@ el('loginForm').onsubmit = async event => {
     await openDossier(connection);
   } catch (error) {
     await connection.signOut().catch(() => {});
-    lock(error.status === 400 || error.status === 401 ? 'Identifiants invalides ou compte non confirmé.' : humanError(error));
+    const inactive = error.code === 'email_not_confirmed';
+    lock(inactive ? 'Compte pas encore activé. Ouvrez le lien reçu par e-mail, ou demandez-en un nouveau.'
+      : error.status === 400 || error.status === 401 ? 'Identifiants invalides ou compte non confirmé.' : humanError(error));
+    el('resendActivation').hidden = !inactive;
   } finally { el('loginButton').disabled = false; }
 };
 
@@ -2086,8 +2190,9 @@ async function openDossier(connection) {
   el('loginPanel').hidden = true;
   if (saved) showDossier(saved);
   else {
+    fillSetup();
     el('setupPanel').hidden = false;
-    el('kind').focus();
+    el('setupName').focus();
   }
 }
 el('setupForm').onsubmit = async event => {
@@ -2097,6 +2202,11 @@ el('setupForm').onsubmit = async event => {
   const domain = value('signupDomain');
   if (!['professor','habilitation'].includes(kind) || !['st','shs'].includes(domain)) {
     el('setupMessage').textContent = t('Choisissez le type de dossier et le domaine.');
+    return;
+  }
+  const fullName = value('setupName');
+  if (!fullName) {
+    el('setupMessage').textContent = t('Saisissez votre nom et prénom.');
     return;
   }
   const author = setupPicker.selected;
@@ -2109,7 +2219,7 @@ el('setupForm').onsubmit = async event => {
   try {
     const saved = await database.read();
     const next = emptyState();
-    next.settings = {...next.settings,kind,domain,...(author ? {openalexId:author.id,openalexName:author.name} : {})};
+    next.settings = {...next.settings,kind,domain,fullName,...(author ? {openalexId:author.id,openalexName:author.name} : {})};
     showDossier(saved || await database.save(next));
   } catch (error) {
     el('setupMessage').textContent = t(humanError(error));
@@ -2118,7 +2228,7 @@ el('setupForm').onsubmit = async event => {
   }
 };
 fillInstitutionChoices();
-el('loginForm').hidden = !configured();
+el('loginForm').hidden = el('showSignup').hidden = !configured();
 el('googleButton').disabled = !configured() || !config.googleEnabled;
 el('googleForm').onsubmit = async event => {
   event.preventDefault();
@@ -2127,7 +2237,15 @@ el('googleForm').onsubmit = async event => {
 };
 localize();
 const oauthQuery = new URLSearchParams(location.search);
-if (oauthQuery.has('code') || oauthQuery.has('error')) {
+const linkResult = new URLSearchParams(location.hash.slice(1));
+const linkExpired = [linkResult,oauthQuery].some(result => result.get('error_code') === 'otp_expired');
+if (linkExpired || (linkResult.has('access_token') && linkResult.get('type') === 'signup')) {
+  history.replaceState(null,'',location.pathname);
+  lock(linkExpired ? 'Ce lien a expiré ou a déjà servi. Essayez de vous connecter ; sinon, saisissez votre adresse et demandez un nouveau lien.'
+    : 'Compte activé. Connectez-vous avec votre adresse et votre mot de passe.');
+  el('resendActivation').hidden = !linkExpired;
+  el('email').focus();
+} else if (oauthQuery.has('code') || oauthQuery.has('error')) {
   const code = oauthQuery.get('code');
   history.replaceState(null,'',location.pathname);
   if (config.googleEnabled && code && !oauthQuery.has('error')) {
@@ -2163,11 +2281,24 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <label><span data-t="Mot de passe">Mot de passe</span><input id="password" type="password" autocomplete="current-password" required></label>
 <button class="primary" id="loginButton" type="submit" data-t="Se connecter">Se connecter</button>
 </form>
+<form id="signupForm" hidden>
+<h2 data-t="Créer un compte">Créer un compte</h2>
+<label><span data-t="Nom et prénom">Nom et prénom</span><input id="signupName" maxlength="200" autocomplete="name" required></label>
+<label><span data-t="Type de dossier">Type de dossier</span><select id="signupKind" required><option value="" data-t="Choisir un dossier">Choisir un dossier</option><option value="professor" data-t="Professeur · CUN 55">Professeur · CUN 55</option><option value="habilitation" data-t="Habilitation · Enseignant-chercheur">Habilitation · Enseignant-chercheur</option></select></label>
+<label><span data-t="Domaine d’évaluation">Domaine d’évaluation</span><select id="signupField" required><option value="" data-t="Choisir un domaine">Choisir un domaine</option><option value="shs" data-t="Sciences humaines et sociales">Sciences humaines et sociales</option><option value="st" data-t="Sciences et technologies">Sciences et technologies</option></select></label>
+<label><span data-t="Adresse électronique">Adresse électronique</span><input id="signupEmail" type="email" autocomplete="email" required></label>
+<label><span data-t="Mot de passe (8 caractères au moins)">Mot de passe (8 caractères au moins)</span><input id="signupPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+<label><span data-t="Confirmer le mot de passe">Confirmer le mot de passe</span><input id="signupPassword2" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+<p class="small" data-t="Vous recevrez un lien par e-mail. Le compte ne fonctionne qu’après l’ouverture de ce lien.">Vous recevrez un lien par e-mail. Le compte ne fonctionne qu’après l’ouverture de ce lien.</p>
+<div class="oa-actions"><button type="submit" class="primary" id="signupButton" data-t="Créer mon compte">Créer mon compte</button><button type="button" id="cancelSignup" data-t="J’ai déjà un compte">J’ai déjà un compte</button></div>
+</form>
 <p id="loginMessage" role="status" aria-live="polite"></p>
+<div class="oa-actions"><button type="button" id="resendActivation" hidden data-t="Renvoyer le lien d’activation">Renvoyer le lien d’activation</button><button type="button" id="showSignup" hidden data-t="Créer un compte sans Google">Créer un compte sans Google</button></div>
 </section>
 <section id="setupPanel" class="panel login-panel" hidden>
 <h1 data-t="Configurer mon dossier">Configurer mon dossier</h1>
 <form id="setupForm">
+<label><span data-t="Nom et prénom">Nom et prénom</span><input id="setupName" maxlength="200" autocomplete="name" required></label>
 <label><span data-t="Type de dossier">Type de dossier</span><select id="kind" required><option value="" data-t="Choisir un dossier">Choisir un dossier</option><option value="professor" data-t="Professeur · CUN 55">Professeur · CUN 55</option><option value="habilitation" data-t="Habilitation · Enseignant-chercheur">Habilitation · Enseignant-chercheur</option></select></label>
 <label><span data-t="Domaine d’évaluation">Domaine d’évaluation</span><select id="signupDomain" required><option value="" data-t="Choisir un domaine">Choisir un domaine</option><option value="shs" data-t="Sciences humaines et sociales">Sciences humaines et sociales</option><option value="st" data-t="Sciences et technologies">Sciences et technologies</option></select></label>
 <fieldset class="oa-box"><legend data-t="Mon profil OpenAlex">Mon profil OpenAlex</legend>
