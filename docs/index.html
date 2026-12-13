@@ -17,7 +17,9 @@ label:has(> :required) > span:first-child::after{content:' *' / '';color:#a1272b
 #seniorityFields label.check{margin-bottom:.25rem}
 .personal{max-width:36rem}.personal label{margin-bottom:.8rem}
 .danger{max-width:36rem;margin-top:2rem;padding:1rem;border:1px solid #c0392b;border-radius:8px}.danger h3{margin:0 0 .4rem;color:#a93226}.danger-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin:.6rem 0}.danger-actions button{border-color:#c0392b;color:#a93226}
-#dangerMessage:empty{display:none}
+#dangerMessage:empty,.oa-message:empty{display:none}
+.oa-box{border:1px solid var(--line);border-radius:8px;padding:1rem;margin:1rem 0;min-width:0}.oa-box h3{margin:0 0 .4rem}.oa-card{border-top:1px solid var(--line);padding:.6rem 0;overflow-wrap:anywhere}.oa-card small,.oa-row small{display:block;color:var(--muted)}.oa-card button{margin-top:.4rem}
+.oa-actions{display:flex;gap:.5rem;flex-wrap:wrap}.oa-row{display:flex;gap:1rem;justify-content:space-between;align-items:flex-start}.oa-row>div{flex:1;min-width:0;overflow-wrap:anywhere}.oa-row select{width:auto;flex:none}.oa-row .oa-warn{color:#a93226}#importDialog{width:min(780px,calc(100% - 22px))}
 #personalMessage:empty{display:none}
 #formError{white-space:pre-line}
 #aiDialog{width:min(780px,calc(100% - 22px))}#aiDialog textarea{font:12px/1.4 ui-monospace,Consolas,monospace}#aiDialog h3{margin:.9rem 0 .4rem}.ai-item{border-top:1px solid var(--line);padding:.5rem 0}.ai-item small{display:block;color:var(--muted);margin-inline-start:1.6rem}#aiAdvice li+li{margin-top:.3rem}
@@ -690,6 +692,38 @@ const translations = [
 ['Supprimer tout le dossier : activités, pièces jointes et données personnelles ? Le compte restera ouvert.','Delete the whole dossier: activities, attachments and personal details? The account stays open.','حذف الملف كاملًا: الأنشطة والمرفقات والبيانات الشخصية؟ يبقى الحساب مفتوحًا.'],
 ['Supprimer définitivement le compte, le dossier et toutes les pièces jointes ?','Permanently delete the account, the dossier and all attachments?','حذف الحساب والملف وكل المرفقات نهائيًا؟'],
 ['SUPPRIMER','DELETE','حذف'],['Tapez SUPPRIMER pour confirmer.','Type SUPPRIMER to confirm.','اكتب SUPPRIMER للتأكيد.'],
+['Mon profil OpenAlex','My OpenAlex profile','ملفي في OpenAlex'],
+['Il sert à importer vos articles A+, A et B. Le texte cherché est envoyé à OpenAlex, un index public de publications.','Used to import your A+, A and B articles. The text you search for is sent to OpenAlex, a public index of publications.','يُستعمل لاستيراد مقالاتك من الأصناف A+ وA وB. يُرسل نص البحث إلى OpenAlex، وهو فهرس عمومي للمنشورات.'],
+['Je n’ai pas de profil OpenAlex','I have no OpenAlex profile','ليس لدي ملف في OpenAlex'],
+['Nom, ORCID ou identifiant OpenAlex','Name, ORCID or OpenAlex ID','الاسم أو ORCID أو معرّف OpenAlex'],
+['Seulement les auteurs affiliés en Algérie','Only authors affiliated in Algeria','المؤلفون المنتسبون إلى مؤسسات جزائرية فقط'],
+['Chercher mon profil','Find my profile','ابحث عن ملفي'],
+['Choisir','Choose','اختيار'],
+['publication(s)','publication(s)','منشور(ات)'],
+['Est-ce bien votre profil ?','Is this your profile?','هل هذا ملفك؟'],
+['Publications récentes de ce profil :','Recent publications in this profile:','أحدث منشورات هذا الملف:'],
+['Oui, c’est mon profil','Yes, this is my profile','نعم، هذا ملفي'],
+['Non, revenir à la liste','No, back to the list','لا، العودة إلى القائمة'],
+['Changer de profil','Change profile','تغيير الملف'],
+['Saisissez au moins trois caractères.','Enter at least three characters.','أدخل ثلاثة أحرف على الأقل.'],
+['Recherche en cours…','Searching…','جارٍ البحث…'],
+['Aucun profil trouvé. Essayez l’ordre nom-prénom, une autre orthographe ou décochez la case Algérie.','No profile found. Try another name order or spelling, or untick the Algeria box.','لم يُعثر على ملف. جرّب ترتيبًا أو كتابة أخرى للاسم، أو ألغِ تحديد خانة الجزائر.'],
+['OpenAlex ne répond pas. Vérifiez la connexion et réessayez.','OpenAlex is not responding. Check your connection and try again.','لا يستجيب OpenAlex. تحقق من الاتصال وأعد المحاولة.'],
+['Limite quotidienne d’OpenAlex atteinte sur ce réseau. Réessayez demain ou depuis une autre connexion.','Daily OpenAlex limit reached on this network. Try again tomorrow or from another connection.','بلغت هذه الشبكة الحد اليومي لـ OpenAlex. أعد المحاولة غدًا أو من اتصال آخر.'],
+['Confirmez votre profil OpenAlex, ou cochez « Je n’ai pas de profil OpenAlex ».','Confirm your OpenAlex profile, or tick “I have no OpenAlex profile”.','أكّد ملفك في OpenAlex أو حدّد «ليس لدي ملف في OpenAlex».'],
+['Confirmez d’abord votre profil OpenAlex ci-dessous.','First confirm your OpenAlex profile below.','أكّد أولًا ملفك في OpenAlex أدناه.'],
+['Importer depuis OpenAlex','Import from OpenAlex','استيراد من OpenAlex'],
+['Ne pas importer','Do not import','عدم الاستيراد'],
+['Déjà dans le dossier','Already in the dossier','موجود في الملف'],
+['Article rétracté','Retracted article','مقال مسحوب'],
+['Revue signalée comme possiblement usurpée','Journal flagged as possibly hijacked','مجلة يُشتبه في انتحالها'],
+['Publié avant la promotion MCA','Published before the MCA promotion','نُشر قبل الترقية إلى أستاذ محاضر أ'],
+['Choisissez le rang de chaque article à importer, d’après les listes officielles : OpenAlex ne connaît pas les rangs A+, A et B. Les articles de rang C se saisissent à la main.','Choose the rank of each article to import from the official lists: OpenAlex does not know the A+, A and B ranks. Enter rank C articles by hand.','اختر صنف كل مقال تريد استيراده حسب القوائم الرسمية: لا يعرف OpenAlex الأصناف A+ وA وB. تُدخل مقالات الصنف C يدويًا.'],
+['Importer les articles choisis','Import the chosen articles','استيراد المقالات المختارة'],
+['Choisissez le rang d’au moins un article.','Choose the rank of at least one article.','اختر صنف مقال واحد على الأقل.'],
+['Aucun article de revue trouvé pour ce profil.','No journal article found for this profile.','لم يُعثر على مقالات في مجلات لهذا الملف.'],
+['Importé d’OpenAlex — rang et position à vérifier.','Imported from OpenAlex — check rank and position.','مستورد من OpenAlex — يجب التحقق من الصنف والترتيب.'],
+['article(s) importé(s). Joignez maintenant les justificatifs.','article(s) imported. Now attach the supporting documents.','مقال(ات) تم استيرادها. أرفق الآن الوثائق الثبوتية.'],
 ['Suppression annulée.','Deletion cancelled.','تم إلغاء الحذف.'],['Compte administrateur : il ne peut pas être supprimé.','Administrator account: it cannot be deleted.','حساب المسؤول: لا يمكن حذفه.'],['Des pièces jointes n’ont pas pu être supprimées. Réessayez.','Some attachments could not be deleted. Try again.','تعذّر حذف بعض المرفقات. أعد المحاولة.'],['Suppression en cours…','Deleting…','جارٍ الحذف…'],
 ['Dossier supprimé. Vous pouvez en créer un nouveau.','Dossier deleted. You can create a new one.','تم حذف الملف. يمكنك إنشاء ملف جديد.'],
 ['Compte supprimé. Toutes vos données ont été effacées.','Account deleted. All your data has been erased.','تم حذف الحساب ومحو كل بياناتك.'],
@@ -806,6 +840,8 @@ el('language').onchange = () => {
   setLocale(el('language').value);
   try { localStorage.setItem('cun55-language',locale); } catch {}
   fillInstitutionChoices();
+  setupPicker.draw();
+  profilePicker.draw();
   render();
 };
 
@@ -942,6 +978,7 @@ function render() {
     el('southernSeniority').checked = state.settings.southernSeniority === true;
     for (const name of reportIdentity) el(name).value = state.settings[name] ?? '';
     syncInstitution();
+    profilePicker.set(savedAuthor(state.settings));
     el('personalMessage').textContent = '';
   }
   const seniority = cunSeniority(state.settings);
@@ -960,7 +997,8 @@ function render() {
   el('filter').hidden = el('add').hidden = view === 'grid' || view === 'me';
   el('viewCaption').hidden = view === 'grid' || view === 'me';
   el('records').hidden = view === 'me';
-  el('personalForm').hidden = el('dangerZone').hidden = view !== 'me';
+  el('personalForm').hidden = el('openalexBox').hidden = el('dangerZone').hidden = view !== 'me';
+  el('openalexImport').hidden = view !== 'res' && view !== 'all';
   el('add').textContent = t(view === 'adm' ? 'Ajouter une pièce' : 'Ajouter une activité');
   for (const tab of document.querySelectorAll('[data-view]')) {
     tab.classList.toggle('active',tab.dataset.view === view);
@@ -982,6 +1020,7 @@ function paperFields(record) {
   const isC = !isHab() && el('rank').value === 'C';
   el('classC').hidden = !isC;
   el('journal').required = el('issue').required = isC;
+  if (el('editorImport')) el('editorImport').hidden = el('rank').value === 'C';
   if (record) {
     el('journal').value = record.journal || '';
     el('issue').value = record.issue || '';
@@ -998,6 +1037,7 @@ function setTypeFields(record = {}) {
   }
   if (rule.kind === 'article') {
     markup += select('rank','Rang de la revue',Object.keys(ranks).map(rank => [rank,rank])) +
+      (editingId ? '' : '<button type="button" id="editorImport">' + html(t('Importer depuis OpenAlex')) + '</button>') +
       select('position','Position de l’auteur',[['first','Premier auteur'],['second','Deuxième auteur'],['other','Troisième auteur ou au-delà']]) +
       check('principal','Auteur principal explicitement établi') +
       (isHab() ? check('afterThesis','Publication hors thèse, soumise et publiée après la soutenance') : check('alpha','Ma discipline utilise le classement alphabétique des auteurs')) +
@@ -1024,6 +1064,7 @@ function setTypeFields(record = {}) {
   if (el('rank')) {
     paperFields(record);
     el('rank').onchange = () => paperFields();
+    if (el('editorImport')) el('editorImport').onclick = () => { el('editor').close(); openImport(); };
   }
 }
 function updateTypeList(group,chosen) {
@@ -1539,6 +1580,213 @@ function openAi() {
   aiItems = [];
   el('aiDialog').showModal();
 }
+// OpenAlex: public index of publications, queried straight from the browser without a key.
+const openalexId = value => /^A\d{4,12}$/.test(value);
+async function openalex(path, params = {}) {
+  const url = new URL('https://api.openalex.org/' + path);
+  url.search = new URLSearchParams(params);
+  let response;
+  try { response = await fetch(url,{referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(20_000)}); }
+  catch { throw new Error('OpenAlex ne répond pas. Vérifiez la connexion et réessayez.'); }
+  if (response.status === 404) return null;
+  if (response.status === 429) throw new Error('Limite quotidienne d’OpenAlex atteinte sur ce réseau. Réessayez demain ou depuis une autre connexion.');
+  if (!response.ok) throw new Error('OpenAlex ne répond pas. Vérifiez la connexion et réessayez.');
+  return response.json();
+}
+const plainTitle = title => String(title || '').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim().slice(0,240);
+const savedAuthor = settings => openalexId(settings.openalexId || '')
+  ? {id:settings.openalexId,name:settings.openalexName || '',orcid:'',works:0,places:'',topics:''} : null;
+const authorFields = 'id,display_name,orcid,works_count,last_known_institutions,topics';
+const toAuthor = author => ({
+  id:String(author.id).split('/').pop(),name:String(author.display_name || '').slice(0,200),
+  orcid:String(author.orcid || '').split('/').pop(),works:Number(author.works_count) || 0,
+  places:(author.last_known_institutions || []).map(place => place.display_name).slice(0,2).join(' ; '),
+  topics:(author.topics || []).slice(0,2).map(topic => topic.display_name).join(' ; '),
+});
+// Accepts a name, an ORCID, an OpenAlex ID, or a link to either.
+async function findAuthors(text, algeria) {
+  const orcid = text.match(/\d{4}-\d{4}-\d{4}-\d{3}[\dX]/i)?.[0].toUpperCase();
+  const direct = text.match(/(?:^|\/)(A\d{4,12})\/?$/i)?.[1].toUpperCase();
+  if (orcid || direct) {
+    const author = await openalex('authors/' + (orcid ? 'orcid:' + orcid : direct),{select:authorFields});
+    return author ? [toAuthor(author)] : [];
+  }
+  const data = await openalex('authors',{search:text,'per-page':'10',select:authorFields,
+    ...(algeria ? {filter:'affiliations.institution.country_code:dz'} : {})});
+  return (data?.results || []).map(toAuthor);
+}
+function authorCard(author) {
+  const facts = [author.works ? author.works + ' ' + t('publication(s)') : '',author.orcid ? 'ORCID ' + author.orcid : ''].filter(Boolean).join(' · ');
+  return '<strong dir="auto">' + html(author.name) + '</strong> <a href="https://openalex.org/' + html(author.id) +
+    '" target="_blank" rel="noopener" dir="ltr">' + html(author.id) + '</a>' +
+    [author.places,author.topics,facts].filter(Boolean).map(line => '<small dir="auto">' + html(line) + '</small>').join('');
+}
+// Search, choose, then confirm. save(author | null) runs only on an explicit confirmation or removal.
+function authorPicker(root, save) {
+  let selected = null, candidate = null, results = null, recent = [], message = '', turn = 0, busy = false;
+  let query = '', algeria = true;
+  const button = (action, label, attrs = '') => '<button type="button" data-oa="' + action + '"' + attrs + (busy ? ' disabled' : '') + '>' + html(t(label)) + '</button>';
+  function draw() {
+    let markup;
+    if (selected) {
+      markup = '<div class="oa-card">✓ ' + authorCard(selected) + '</div>' + button('change','Changer de profil');
+    } else if (candidate) {
+      markup = '<p><strong>' + html(t('Est-ce bien votre profil ?')) + '</strong></p><div class="oa-card">' + authorCard(candidate) + '</div>' +
+        (recent.length ? '<p class="small">' + html(t('Publications récentes de ce profil :')) + '</p><ul class="small">' +
+          recent.map(title => '<li dir="auto">' + html(title) + '</li>').join('') + '</ul>' : '') +
+        '<div class="oa-actions">' + button('confirm','Oui, c’est mon profil',' class="primary"') + button('back','Non, revenir à la liste') + '</div>';
+    } else {
+      markup = '<label><span>' + html(t('Nom, ORCID ou identifiant OpenAlex')) + '</span><input type="search" class="oa-query" maxlength="200" value="' + html(query) + '"></label>' +
+        '<label class="check"><input type="checkbox" class="oa-dz"' + (algeria ? ' checked' : '') + '><span>' + html(t('Seulement les auteurs affiliés en Algérie')) + '</span></label>' +
+        button('search','Chercher mon profil') +
+        (results || []).map((author,index) => '<div class="oa-card">' + authorCard(author) + button('choose','Choisir',' data-index="' + index + '"') + '</div>').join('');
+    }
+    root.innerHTML = markup + '<p class="small oa-message" role="status">' + html(t(message)) + '</p>';
+  }
+  function readInputs() {
+    const field = root.querySelector('.oa-query');
+    if (!field) return;
+    query = field.value.trim();
+    algeria = root.querySelector('.oa-dz').checked;
+  }
+  async function search() {
+    readInputs();
+    results = null;
+    if (query.length < 3) { message = 'Saisissez au moins trois caractères.'; draw(); return; }
+    const mine = ++turn;
+    busy = true; message = 'Recherche en cours…'; draw();
+    let found = null;
+    try {
+      found = await findAuthors(query,algeria);
+      if (mine === turn) message = found.length ? '' : 'Aucun profil trouvé. Essayez l’ordre nom-prénom, une autre orthographe ou décochez la case Algérie.';
+    } catch (error) { if (mine === turn) message = humanError(error); }
+    if (mine !== turn) return;
+    results = found; busy = false; draw();
+  }
+  async function choose(author) {
+    const mine = ++turn;
+    candidate = author; recent = []; message = ''; draw();
+    try {
+      const data = await openalex('works',{filter:'author.id:' + author.id,sort:'publication_date:desc','per-page':'4',select:'title'});
+      if (mine !== turn) return;
+      recent = (data?.results || []).map(work => plainTitle(work.title)).filter(Boolean);
+      draw();
+    } catch { /* the link to the profile stays available */ }
+  }
+  async function store(author) {
+    const mine = ++turn;
+    busy = true; message = ''; draw();
+    try {
+      await save(author);
+      if (mine === turn) { selected = author; candidate = results = null; }
+    } catch (error) { if (mine === turn) message = humanError(error); }
+    if (mine !== turn) return;
+    busy = false; draw();
+  }
+  root.onclick = event => {
+    const target = event.target.closest('[data-oa]');
+    if (!target || busy) return;
+    const action = target.dataset.oa;
+    if (action === 'search') search();
+    if (action === 'choose') choose(results[Number(target.dataset.index)]);
+    if (action === 'confirm') store(candidate);
+    if (action === 'back') { turn++; candidate = null; message = ''; draw(); }
+    if (action === 'change') store(null);
+  };
+  root.onkeydown = event => {
+    if (event.key !== 'Enter' || !event.target.matches('.oa-query')) return;
+    event.preventDefault(); // inside the setup form, Enter must search, not submit
+    if (!busy) search();
+  };
+  draw();
+  return {
+    draw() { readInputs(); draw(); },
+    set(author) { turn++; selected = author; candidate = results = null; recent = []; message = query = ''; algeria = true; busy = false; draw(); },
+    get selected() { return selected; },
+  };
+}
+
+// Import of journal articles. OpenAlex has no MESRS rank: the candidate chooses it, and that choice selects the article.
+let importItems = [], importTurn = 0;
+async function loadArticles(author) {
+  const works = [];
+  for (let page = 1; page <= 5; page++) {
+    const data = await openalex('works',{filter:'author.id:' + author + ',type:article|review,primary_location.source.type:journal',
+      sort:'publication_date:desc','per-page':'100',page:String(page),
+      select:'id,doi,title,publication_date,primary_location,biblio,authorships,is_retracted'});
+    if (!data?.results.length) break;
+    works.push(...data.results);
+    if (works.length >= data.meta.count) break;
+  }
+  return works.map(work => {
+    const index = (work.authorships || []).findIndex(item => item.author?.id?.endsWith('/' + author));
+    const source = work.primary_location?.source;
+    return {
+      work:String(work.id).split('/').pop(),title:plainTitle(work.title),date:work.publication_date || '',
+      ref:String(work.doi || '').replace(/^https?:\/\/doi\.org\//,'').slice(0,250),
+      journal:String(source?.display_name || '').slice(0,180),
+      issue:[work.biblio?.volume && 'vol. ' + work.biblio.volume,work.biblio?.issue && 'n° ' + work.biblio.issue].filter(Boolean).join(', ').slice(0,100),
+      position:index === 0 ? 'first' : index === 1 ? 'second' : 'other',rank:'',
+      retracted:work.is_retracted === true,hijacked:source?.is_suspected_hijacked === true,
+    };
+  }).filter(item => item.title);
+}
+function drawImport() {
+  const positions = {first:'Premier auteur',second:'Deuxième auteur',other:'Troisième auteur ou au-delà'};
+  const articles = state.records.filter(record => record.type === 'article');
+  const refs = new Set(articles.map(record => identifier(record.ref)).filter(Boolean));
+  const titles = new Set(articles.map(record => normalize(record.title)));
+  const promotion = !isHab() && validPromotionDate(state.settings.promotionDate) ? state.settings.promotionDate : '';
+  el('importList').innerHTML = importItems.map((item,index) => {
+    const known = (item.ref && refs.has(identifier(item.ref))) || titles.has(normalize(item.title));
+    const warnings = [item.retracted && 'Article rétracté',item.hijacked && 'Revue signalée comme possiblement usurpée',
+      promotion && item.date && item.date < promotion && 'Publié avant la promotion MCA'].filter(Boolean);
+    const choice = known ? '<small>' + html(t('Déjà dans le dossier')) + '</small>'
+      : '<select data-import="' + index + '" aria-label="' + html(t('Rang de la revue') + ' — ' + item.title) + '">' +
+        [['',t('Ne pas importer')],['A+','A+'],['A','A'],['B','B']].map(([rank,name]) => '<option value="' + rank + '">' + html(name) + '</option>').join('') + '</select>';
+    return '<div class="ai-item oa-row"><div><span dir="auto">' + html(item.title) + '</span><small dir="auto">' +
+      html([item.journal,item.issue,item.date,t(positions[item.position])].filter(Boolean).join(' · ')) + '</small>' +
+      warnings.map(text => '<small class="oa-warn">⚠ ' + html(t(text)) + '</small>').join('') + '</div>' + choice + '</div>';
+  }).join('');
+  el('importApply').hidden = !importItems.length;
+}
+async function openImport() {
+  const author = state.settings.openalexId;
+  if (!openalexId(author || '')) {
+    view = 'me';
+    render();
+    announce('Confirmez d’abord votre profil OpenAlex ci-dessous.');
+    el('openalexBox').scrollIntoView({block:'center'});
+    return;
+  }
+  const mine = ++importTurn;
+  importItems = [];
+  drawImport();
+  el('importMessage').textContent = t('Recherche en cours…');
+  el('importDialog').showModal();
+  try {
+    const found = await loadArticles(author);
+    if (mine !== importTurn) return;
+    importItems = found;
+    drawImport();
+    el('importMessage').textContent = found.length ? '' : t('Aucun article de revue trouvé pour ce profil.');
+  } catch (error) { if (mine === importTurn) el('importMessage').textContent = t(humanError(error)); }
+}
+async function applyImport() {
+  const records = importItems.filter(item => item.rank).map(item => ({
+    id:id(),type:'article',title:item.title,counted:true,rank:item.rank,position:item.position,principal:false,alpha:false,afterThesis:false,
+    period:'',ref:item.ref,patent:'',master:'',manual:0,journal:item.journal,issue:item.issue,flag:false,files:[],
+    notes:t('Importé d’OpenAlex — rang et position à vérifier.') + ' ' + item.work + (item.date ? ' · ' + item.date : ''),
+  }));
+  if (!records.length) { el('importMessage').textContent = t('Choisissez le rang d’au moins un article.'); return; }
+  el('importApply').disabled = true;
+  try {
+    await commit({...state,records:[...records,...state.records]});
+    el('importDialog').close();
+    announce(records.length + ' ' + t('article(s) importé(s). Joignez maintenant les justificatifs.'));
+  } catch (error) { el('importMessage').textContent = t(humanError(error)); }
+  finally { el('importApply').disabled = false; }
+}
 async function backup() {
   el('backup').disabled = true;
   try {
@@ -1588,6 +1836,8 @@ async function restore(event) {
   if ((promotionDate !== undefined && promotionDate !== '' && !validPromotionDate(promotionDate)) ||
       (moudjahidChild !== undefined && !['','yes','no'].includes(moudjahidChild)) ||
       (southernSeniority !== undefined && typeof southernSeniority !== 'boolean') ||
+      (data.settings.openalexId !== undefined && !openalexId(data.settings.openalexId)) ||
+      (data.settings.openalexName !== undefined && (typeof data.settings.openalexName !== 'string' || data.settings.openalexName.length > 200)) ||
       reportIdentity.some(name => data.settings[name] !== undefined && (typeof data.settings[name] !== 'string' || data.settings[name].length > 200))) invalidBackup();
   if (kindOf(data.settings) !== kindOf(state.settings)) throw new Error(t('Cette sauvegarde correspond à un autre parcours.'));
   const records = data.records.map(restoreRecord);
@@ -1649,6 +1899,8 @@ el('deleteDossier').onclick = () => dangerous(el('deleteDossier'),
     state = emptyState();
     displayedSenioritySettings = undefined;
     el('dangerMessage').textContent = '';
+    el('setupForm').reset();
+    setupPicker.set(null);
     view = 'all';
     el('privateApp').hidden = true;
     el('setupPanel').hidden = false;
@@ -1733,6 +1985,24 @@ el('aiCheck').onclick = () => {
 };
 el('aiApply').onclick = applyAi;
 el('aiClose').onclick = () => el('aiDialog').close();
+el('openalexImport').onclick = openImport;
+el('importApply').onclick = applyImport;
+el('importClose').onclick = () => el('importDialog').close();
+el('importDialog').onclose = () => { importTurn++; };
+el('importList').onchange = event => {
+  const item = importItems[Number(event.target.dataset.import)];
+  if (item) item.rank = event.target.value;
+};
+const setupPicker = authorPicker(el('setupOpenalex'),async author => { if (author) el('noOpenalex').checked = false; });
+const profilePicker = authorPicker(el('profileOpenalex'),async author => {
+  const settings = {...state.settings};
+  delete settings.openalexId;
+  delete settings.openalexName;
+  if (author) Object.assign(settings,{openalexId:author.id,openalexName:author.name});
+  displayedSenioritySettings = settings; // keeps unsaved typing in the form above
+  try { await commit({...state,settings}); }
+  catch (error) { displayedSenioritySettings = state.settings; throw error; }
+});
 
 function lock(message = '') {
   state = emptyState();
@@ -1753,6 +2023,11 @@ function lock(message = '') {
   el('editor').close();
   el('aiDialog').close();
   aiItems = [];
+  el('importDialog').close();
+  importItems = [];
+  el('importList').replaceChildren();
+  setupPicker.set(null);
+  profilePicker.set(null);
   database = undefined;
   el('privateApp').hidden = true;
   el('setupPanel').hidden = true;
@@ -1824,12 +2099,17 @@ el('setupForm').onsubmit = async event => {
     el('setupMessage').textContent = t('Choisissez le type de dossier et le domaine.');
     return;
   }
+  const author = setupPicker.selected;
+  if (!author && !checked('noOpenalex')) {
+    el('setupMessage').textContent = t('Confirmez votre profil OpenAlex, ou cochez « Je n’ai pas de profil OpenAlex ».');
+    return;
+  }
   committing = el('setupSave').disabled = el('setupLogout').disabled = true;
   el('setupMessage').textContent = '';
   try {
     const saved = await database.read();
     const next = emptyState();
-    next.settings = {...next.settings,kind,domain};
+    next.settings = {...next.settings,kind,domain,...(author ? {openalexId:author.id,openalexName:author.name} : {})};
     showDossier(saved || await database.save(next));
   } catch (error) {
     el('setupMessage').textContent = t(humanError(error));
@@ -1890,6 +2170,10 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <form id="setupForm">
 <label><span data-t="Type de dossier">Type de dossier</span><select id="kind" required><option value="" data-t="Choisir un dossier">Choisir un dossier</option><option value="professor" data-t="Professeur · CUN 55">Professeur · CUN 55</option><option value="habilitation" data-t="Habilitation · Enseignant-chercheur">Habilitation · Enseignant-chercheur</option></select></label>
 <label><span data-t="Domaine d’évaluation">Domaine d’évaluation</span><select id="signupDomain" required><option value="" data-t="Choisir un domaine">Choisir un domaine</option><option value="shs" data-t="Sciences humaines et sociales">Sciences humaines et sociales</option><option value="st" data-t="Sciences et technologies">Sciences et technologies</option></select></label>
+<fieldset class="oa-box"><legend data-t="Mon profil OpenAlex">Mon profil OpenAlex</legend>
+<p class="small" data-t="Il sert à importer vos articles A+, A et B. Le texte cherché est envoyé à OpenAlex, un index public de publications.">Il sert à importer vos articles A+, A et B. Le texte cherché est envoyé à OpenAlex, un index public de publications.</p>
+<div id="setupOpenalex"></div>
+<label class="check"><input type="checkbox" id="noOpenalex"><span data-t="Je n’ai pas de profil OpenAlex">Je n’ai pas de profil OpenAlex</span></label></fieldset>
 <button type="submit" class="primary" id="setupSave" data-t="Enregistrer et ouvrir mon dossier">Enregistrer et ouvrir mon dossier</button>
 <button type="button" id="setupLogout" data-t="Se déconnecter">Se déconnecter</button>
 </form>
@@ -1900,7 +2184,7 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <div id="alert" role="status" aria-live="polite"></div>
 <section class="scores" id="scores" aria-label="Synthèse du barème"></section>
 <nav class="tabs" aria-label="Sections du dossier"><button data-view="me" data-t="Données personnelles">Données personnelles</button><button data-view="all" class="active" data-t="Tout le dossier">Tout le dossier</button><button data-view="ped" data-t="Pédagogie">Pédagogie</button><button data-view="res" data-t="Recherche">Recherche</button><button data-view="adm" data-t="Pièces administratives">Pièces administratives</button><button data-view="grid" data-t="Barème">Barème</button></nav>
-<div class="layout"><section class="panel main-panel" id="workspace"><div class="panel-head"><div><h2 id="viewTitle">Activités et justificatifs</h2><p id="viewCaption"></p></div><button type="button" class="primary" id="add">Ajouter une activité</button></div>
+<div class="layout"><section class="panel main-panel" id="workspace"><div class="panel-head"><div><h2 id="viewTitle">Activités et justificatifs</h2><p id="viewCaption"></p></div><div class="oa-actions"><button type="button" id="openalexImport" data-t="Importer depuis OpenAlex">Importer depuis OpenAlex</button><button type="button" class="primary" id="add">Ajouter une activité</button></div></div>
 <div id="filter" class="filter"><input type="search" id="query" aria-label="Rechercher une activité" placeholder="Rechercher un titre ou un justificatif"><select id="proofFilter" aria-label="Filtrer les justificatifs"><option value="" data-t="Tous les justificatifs">Tous les justificatifs</option><option value="missing" data-t="Sans justificatif">Sans justificatif</option><option value="attached" data-t="Avec justificatif">Avec justificatif</option></select></div>
 <div id="records"></div>
 <form id="personalForm" class="personal" hidden>
@@ -1918,6 +2202,11 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 <button type="submit" class="primary" id="savePersonal" data-t="Enregistrer">Enregistrer</button>
 <p id="personalMessage" class="small" role="status"></p>
 </form>
+<section id="openalexBox" class="oa-box personal" hidden>
+<h3 data-t="Mon profil OpenAlex">Mon profil OpenAlex</h3>
+<p class="small" data-t="Il sert à importer vos articles A+, A et B. Le texte cherché est envoyé à OpenAlex, un index public de publications.">Il sert à importer vos articles A+, A et B. Le texte cherché est envoyé à OpenAlex, un index public de publications.</p>
+<div id="profileOpenalex"></div>
+</section>
 <section id="dangerZone" class="danger" hidden>
 <h3 data-t="Supprimer mes données">Supprimer mes données</h3>
 <p class="small" data-t="Pensez à télécharger une sauvegarde avant. La suppression est définitive.">Pensez à télécharger une sauvegarde avant. La suppression est définitive.</p>
@@ -1963,6 +2252,12 @@ if (oauthQuery.has('code') || oauthQuery.has('error')) {
 </details>
 <div id="fileList"></div><div id="formError" role="alert" class="error"></div>
 <div class="modal-actions"><button type="button" id="cancel" data-t="Annuler">Annuler</button><button class="primary" type="submit" id="save" data-t="Enregistrer">Enregistrer</button></div></form></dialog>
+<dialog id="importDialog"><div class="modal-title"><h2 data-t="Importer depuis OpenAlex">Importer depuis OpenAlex</h2><button type="button" id="importClose" aria-label="Fermer">×</button></div>
+<p class="small" data-t="Choisissez le rang de chaque article à importer, d’après les listes officielles : OpenAlex ne connaît pas les rangs A+, A et B. Les articles de rang C se saisissent à la main.">Choisissez le rang de chaque article à importer, d’après les listes officielles : OpenAlex ne connaît pas les rangs A+, A et B. Les articles de rang C se saisissent à la main.</p>
+<div id="importList"></div>
+<p id="importMessage" class="small" role="status" aria-live="polite"></p>
+<div class="modal-actions"><button type="button" class="primary" id="importApply" hidden data-t="Importer les articles choisis">Importer les articles choisis</button></div>
+</dialog>
 <dialog id="aiDialog"><div class="modal-title"><h2 data-t="Assistant IA">Assistant IA</h2><button type="button" id="aiClose" aria-label="Fermer">×</button></div>
 <p class="small" data-t="1. Copiez ce texte et collez-le dans l’IA de votre choix. Vous pouvez y joindre vos justificatifs PDF.">1. Copiez ce texte et collez-le dans l’IA de votre choix. Vous pouvez y joindre vos justificatifs PDF.</p>
 <textarea id="aiPrompt" rows="6" readonly dir="ltr"></textarea>
